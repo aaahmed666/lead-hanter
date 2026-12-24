@@ -1,0 +1,94 @@
+"""نموذج النتيجة، وتطبيع النص، وحذف البيانات الشخصية."""
+import hashlib
+import re
+import unicodedata
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from urllib.parse import urlparse
+
+URL_RE = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
+CONTACT_LINK_RE = re.compile(
+    r"(?:https?://)?(?:wa\.me|t\.me|api\.whatsapp\.com|chat\.whatsapp\.com)/\S+", re.IGNORECASE)
+EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+HANDLE_RE = re.compile(r"(?<![\w/])@[\w.]{2,}")
+# 9 أرقام فأكثر، حتى لا تُحذف السنوات الدراسية مثل 2025-2026
+PHONE_RE = re.compile(r"(?<!\d)\+?\d(?:[\s().-]?\d){8,14}(?!\d)")
+
+_LETTERS = str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ى": "ي", "ة": "ه", "ـ": None})
+
+
+def normalize(text: str) -> str:
+    """صيغة موحدة للمقارنة فقط، وليست للعرض."""
+    text = unicodedata.normalize("NFKC", text).translate(_LETTERS)
+    text = "".join(c for c in text if unicodedata.category(c) not in ("Mn", "Cf"))
+    return " ".join(text.lower().split())
+
+
+def redact(text: str) -> str:
+    text = CONTACT_LINK_RE.sub("[محذوف]", text)
+    text = EMAIL_RE.sub("[محذوف]", text)
+    text = PHONE_RE.sub("[محذوف]", text)
+    return HANDLE_RE.sub("[محذوف]", text)
+
+
+def clean(text: str) -> str:
+    return " ".join(redact(text).split())
+
+
+# مسارات عامة في المنصات وليست حسابات
+_NOT_ACCOUNTS = {"i", "s", "p", "reel", "reels", "tv", "stories", "explore", "hashtag", "search", "tag",
+                 "discover", "video", "home", "joinchat", "share", "groups", "watch"}
+_ACCOUNT_RE = {
+    "x": re.compile(r"^/(\w{1,15})(?:/|$)"),
+    "tiktok": re.compile(r"^/@([\w.]+)"),
+    "instagram": re.compile(r"^/([\w.]+)/?$"),
+    "telegram": re.compile(r"^/(?:s/)?(\w{4,})(?:/|$)"),
+}
+
+
+def account_of(platform: str, url: str) -> str | None:
+    """الحساب الناشر من الرابط نفسه؛ يُستخدم لحفظ كل نادٍ مرة واحدة."""
+    pattern = _ACCOUNT_RE.get(platform)
+    match = pattern.match(urlparse(url).path) if pattern else None
+    name = match[1].lower() if match else None
+    return None if name in _NOT_ACCOUNTS else name
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+@dataclass
+class QueryRun:
+    """نتيجة صيغة بحث واحدة في تشغيل واحد."""
+    source: str
+    query: str
+    status: str = "ok"              # ok | blocked | failed
+    found: int = 0
+    relevant: int = 0
+    ads: int = 0
+
+
+@dataclass
+class Lead:
+    platform: str
+    text: str
+    url: str
+    published_at: str | None = None
+    author_hint: str | None = None
+    score: int = 0
+    intent: str = "general"
+    status: str = "new"
+    collected_at: str = field(default_factory=utc_now)
+    query: str | None = None        # صيغة البحث التي وجدت النتيجة
+    availability: str | None = None  # ok | gone | private
+    service: str | None = None       # project | survey | thesis | idea
+    university: str | None = None
+    specialty: str | None = None     # مفتاح من specialties في config.yaml
+    country: str | None = None       # sa | other
+    id: str = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.text = clean(self.text)
+        digest = hashlib.sha256(normalize(self.text).encode()).hexdigest()[:24]
+        self.id = f"{self.platform}-{digest}"

@@ -1,0 +1,34 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+
+const HOUR_MS = 3_600_000;
+export const PER_HOUR = 5;
+const MIN_TOKEN = 32;
+const MAX_TRACKED = 10_000;
+
+const attempts = new Map<string, number[]>();
+const digest = (text: string) => createHash("sha256").update(text).digest();
+
+/** Counts by a hash of the address, in memory only: no address is written anywhere. */
+export function isAllowed(request: Request, now = Date.now()): boolean {
+  // The last entry is the one our own proxy added; the earlier ones can be made up by the sender.
+  const address = request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ?? "unknown";
+  const key = digest(address).toString("hex");
+  const recent = (attempts.get(key) ?? []).filter((time) => now - time < HOUR_MS);
+  if (recent.length >= PER_HOUR) return false;
+  if (attempts.size >= MAX_TRACKED) attempts.clear();
+  attempts.set(key, [...recent, now]);
+  return true;
+}
+
+/** Another site's page cannot send the form for a visitor. */
+export function isSameOrigin(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  return origin !== null && URL.canParse(origin) && new URL(origin).host === request.headers.get("host");
+}
+
+/** Closed until the owner sets a long token. Hashing first makes both sides the same length. */
+export function hasToken(request: Request): boolean {
+  const expected = process.env.SITE_TOKEN ?? "";
+  if (expected.length < MIN_TOKEN) return false;
+  return timingSafeEqual(digest(request.headers.get("authorization") ?? ""), digest(`Bearer ${expected}`));
+}

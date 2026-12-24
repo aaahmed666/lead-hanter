@@ -1,0 +1,75 @@
+"""ربط بوت Telegram من لوحة التحكم: التحقق من التوكن، ثم معرفة محادثة المستخدم، ثم رسالة تجربة."""
+import re
+import secrets as random
+from pathlib import Path
+
+from dotenv import set_key
+
+from .config import ROOT, Secrets
+from .http import RequestFailed, request_json
+
+ENV_PATH = ROOT / ".env"
+TOKEN_RE = re.compile(r"\d{6,12}:[\w-]{30,50}")
+WELCOME = "تم الربط. ستصلك هنا الطلبات القوية فور أن تجدها الأداة."
+TEST = "رسالة تجربة: التنبيهات تعمل."
+
+
+class SetupError(Exception):
+    """code يصل إلى لوحة التحكم كما هو، وله ترجمة هناك."""
+
+
+def _call(token: str, method: str, **params) -> dict:
+    try:
+        return request_json("POST", f"https://api.telegram.org/bot{token}/{method}", json=params)["result"]
+    except RequestFailed as exc:
+        raise SetupError("telegram_token_invalid" if exc.status in (401, 404) else "telegram_unreachable") from exc
+
+
+def _save(key: str, value: str, path: Path) -> None:
+    path.touch(mode=0o600, exist_ok=True)
+    path.chmod(0o600)
+    set_key(path, key, value, quote_mode="never")
+
+
+def save_token(token: str, path: Path) -> dict:
+    """يعيد اسم البوت ورمز البداية؛ الرمز يمنع ربط شخص آخر راسل البوت."""
+    token = token.strip()
+    if not TOKEN_RE.fullmatch(token):
+        raise SetupError("telegram_token_invalid")
+    bot = _call(token, "getMe")
+    _save("TELEGRAM_BOT_TOKEN", token, path)
+    _save("TELEGRAM_CHAT_ID", "", path)  # المحادثة القديمة تخص بوتًا آخر
+    return {"bot": bot["username"], "code": random.token_hex(8)}
+
+
+def link_chat(code: str, secrets: Secrets, path: Path) -> dict:
+    token = secrets.telegram_bot_token
+    if not token or not re.fullmatch(r"[0-9a-f]{16}", code):
+        raise SetupError("telegram_not_ready")
+    for update in _call(token, "getUpdates", timeout=0, allowed_updates=["message"]):
+        message = update.get("message") or {}
+        chat = message.get("chat") or {}
+        if message.get("text") == f"/start {code}" and chat.get("type") == "private":
+            _call(token, "sendMessage", chat_id=chat["id"], text=WELCOME)
+            _save("TELEGRAM_CHAT_ID", str(chat["id"]), path)
+            return {"linked": True}
+    raise SetupError("telegram_start_missing")
+
+
+def send_test(secrets: Secrets) -> dict:
+    if not secrets.telegram_bot_token or not secrets.telegram_chat_id:
+        raise SetupError("telegram_not_ready")
+    _call(secrets.telegram_bot_token, "sendMessage", chat_id=secrets.telegram_chat_id, text=TEST)
+    return {"sent": True}
+
+
+def run(data: dict, secrets: Secrets, path: Path = ENV_PATH) -> dict:
+    try:
+        step = data.get("step")
+        if step == "token":
+            return save_token(str(data.get("token", "")), path)
+        if step == "start":
+            return link_chat(str(data.get("code", "")), secrets, path)
+        return send_test(secrets)
+    except SetupError as exc:
+        return {"error": str(exc)}

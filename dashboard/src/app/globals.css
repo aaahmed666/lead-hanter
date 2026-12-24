@@ -1,0 +1,77 @@
+@import "tailwindcss";
+@import "@fontsource-variable/alexandria";
+
+/* The look of the Voice and Doork apps, drawn here without their kit: navy text, orange actions, rounded cards. */
+:root {
+  color-scheme: light;
+  --page: #f6f7f9;
+  --sheet: #ffffff;
+  --muted: #eef1f5;
+  --ink: #1b2740;
+  --ink-soft: #566179;
+  --line: #dfe4ec;
+  --pen: #b5480f;
+  --on-pen: #ffffff;
+  --accent: #a8420d;
+  --accent-soft: #fdeee2;
+  --marker: #ffe08a;
+  --good: #14633c;
+  --good-soft: #e2f4ea;
+  --warn: #b3261e;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0e1524;
+  --sheet: #172033;
+  --muted: #212c43;
+  --ink: #edf1f8;
+  --ink-soft: #a9b4ca;
+  --line: #2c3954;
+  --pen: #bf4e12;
+  --on-pen: #ffffff;
+  --accent: #ffa869;
+  --accent-soft: #3a2a22;
+  --marker: #6b5310;
+  --good: #7fd6a7;
+  --good-soft: #17382c;
+  --warn: #ff9d94;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-sheet: var(--sheet);
+  --color-muted: var(--muted);
+  --color-ink: var(--ink);
+  --color-soft: var(--ink-soft);
+  --color-line: var(--line);
+  --color-pen: var(--pen);
+  --color-on-pen: var(--on-pen);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-marker: var(--marker);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-warn: var(--warn);
+  --font-sans: "Alexandria Variable", system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-page font-sans text-sm leading-relaxed text-ink antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+  button:not(:disabled),
+  label:has(input[type="radio"]) {
+    cursor: pointer;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

@@ -1,0 +1,181 @@
+"""التخزين في SQLite و CSV."""
+import csv
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from .models import Lead, QueryRun, utc_now
+from .posts import post_key
+
+COLUMNS = ("id", "platform", "text", "url", "author_hint", "published_at",
+           "collected_at", "score", "intent", "status")
+DETAILS = ("service", "university", "specialty", "country")
+DB_COLUMNS = (*COLUMNS, "query", "availability", *DETAILS)
+# أعمدة أضيفت بعد أول إصدار؛ feedback و note و stage_at تكتبها لوحة التحكم
+ADDED_COLUMNS = ("query", "availability", "feedback", "note", *DETAILS, "stage_at")
+
+# notified_at يضمن عدم ضياع نتيجة إذا فشل الإرسال أو تجاوزت الحد اليومي
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS leads (
+    id            TEXT PRIMARY KEY,
+    platform      TEXT NOT NULL,
+    text          TEXT NOT NULL,
+    url           TEXT NOT NULL,
+    author_hint   TEXT,
+    published_at  TEXT,
+    collected_at  TEXT NOT NULL,
+    score         INTEGER DEFAULT 0,
+    intent        TEXT,
+    status        TEXT DEFAULT 'new',
+    notified_at   TEXT
+);
+CREATE TABLE IF NOT EXISTS query_runs (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_at    TEXT NOT NULL,
+    source    TEXT NOT NULL,
+    query     TEXT NOT NULL,
+    status    TEXT NOT NULL,
+    found     INTEGER NOT NULL,
+    relevant  INTEGER NOT NULL,
+    ads       INTEGER NOT NULL
+);
+-- وسيلة تواصل كتبها الطالب بنفسه في الموقع ووافق على حفظها. منفصلة حتى تُحذف وحدها ولا تصل إلى CSV.
+CREATE TABLE IF NOT EXISTS contacts (
+    lead_id    TEXT PRIMARY KEY,
+    contact    TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_query_runs_query ON query_runs(query, id DESC);
+CREATE INDEX IF NOT EXISTS idx_leads_score ON leads(score DESC);
+CREATE INDEX IF NOT EXISTS idx_leads_status ON leads(status);
+"""
+
+
+class LeadStore:
+    def __init__(self, db_path: Path | str, csv_path: Path):
+        self.csv_path = csv_path
+        self.conn = sqlite3.connect(db_path)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.executescript(SCHEMA)
+        self._add_missing_columns()
+
+    def close(self) -> None:
+        self.conn.close()
+
+    def _add_missing_columns(self) -> None:
+        existing = {row["name"] for row in self.conn.execute("PRAGMA table_info(leads)")}
+        with self.conn:
+            for column in ADDED_COLUMNS:
+                if column not in existing:
+                    self.conn.execute(f"ALTER TABLE leads ADD COLUMN {column} TEXT")
+
+    def save_runs(self, runs: list[QueryRun]) -> None:
+        run_at = utc_now()
+        with self.conn:
+            self.conn.executemany(
+                """INSERT INTO query_runs (run_at, source, query, status, found, relevant, ads)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                [(run_at, r.source, r.query, r.status, r.found, r.relevant, r.ads) for r in runs])
+
+    def last_success(self) -> dict[str, str]:
+        """آخر مرة أجاب فيها محرك البحث عن كل صيغة؛ المحجوبة لا تُحسب."""
+        return dict(self.conn.execute(
+            "SELECT query, MAX(run_at) FROM query_runs WHERE status = 'ok' GROUP BY query").fetchall())
+
+    def exists(self, lead_id: str) -> bool:
+        return self.conn.execute("SELECT 1 FROM leads WHERE id = ?", (lead_id,)).fetchone() is not None
+
+    def save_new(self, leads: list[Lead]) -> list[Lead]:
+        """يحفظ الجديد فقط. فشل كتابة CSV يلغي الإدخال في القاعدة ليبقيا متطابقين."""
+        leads = self._unseen_posts(leads)
+        sql = (f"INSERT OR IGNORE INTO leads ({', '.join(DB_COLUMNS)}) "
+               f"VALUES ({', '.join('?' * len(DB_COLUMNS))})")
+        with self.conn:
+            added = [lead for lead in leads
+                     if self.conn.execute(sql, [getattr(lead, c) for c in DB_COLUMNS]).rowcount == 1]
+            if added:
+                self._append_csv(added)
+        return added
+
+    def find(self, lead: Lead) -> str | None:
+        """معرّف النتيجة نفسها إن كانت محفوظة، بالنص أو برابط المنشور."""
+        if self.exists(lead.id):
+            return lead.id
+        key = post_key(lead.platform, lead.url)
+        rows = self.conn.execute("SELECT id, url FROM leads WHERE platform = ?", (lead.platform,)) if key else []
+        return next((row["id"] for row in rows if post_key(lead.platform, row["url"]) == key), None)
+
+    def save_contact(self, lead_id: str, contact: str) -> None:
+        with self.conn:
+            self.conn.execute("INSERT OR REPLACE INTO contacts VALUES (?, ?, ?)", (lead_id, contact, utc_now()))
+
+    def all_leads(self) -> list[Lead]:
+        return [self._to_lead(row) for row in self.conn.execute("SELECT * FROM leads ORDER BY rowid")]
+
+    def save_evaluation(self, leads: list[tuple[str, Lead]]) -> None:
+        """يحدّث التصنيف وحده، ثم يعيد كتابة CSV ليبقى مطابقًا."""
+        columns = ("score", "intent", *DETAILS)
+        sql = f"UPDATE leads SET {', '.join(f'{c} = ?' for c in columns)} WHERE id = ?"
+        with self.conn:
+            self.conn.executemany(sql, [[*(getattr(lead, c) for c in columns), key] for key, lead in leads])
+        self.csv_path.unlink(missing_ok=True)
+        self._append_csv(self.all_leads())
+
+    def _unseen_posts(self, leads: list[Lead]) -> list[Lead]:
+        """محرك البحث يغيّر المقتطف بين صيغة وأخرى، فلا يكفي النص لمعرفة المكرر."""
+        seen = {post_key(*row) for row in self.conn.execute("SELECT platform, url FROM leads")}
+        unseen = []
+        for lead in leads:
+            key = post_key(lead.platform, lead.url)
+            if key is None or key not in seen:
+                unseen.append(lead)
+                seen.add(key)
+        return unseen
+
+    def pending(self, min_score: int, limit: int, max_age_days: int) -> list[Lead]:
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=max_age_days)).isoformat(timespec="seconds")
+        rows = self.conn.execute(
+            """SELECT * FROM leads
+               WHERE notified_at IS NULL AND status = 'new' AND intent <> 'mention' AND score >= ? AND collected_at >= ?
+                     AND COALESCE(availability, 'ok') = 'ok'
+                     AND COALESCE(feedback, 'good') = 'good'
+               ORDER BY score DESC, collected_at DESC LIMIT ?""",
+            (min_score, cutoff, limit))
+        return [self._to_lead(row) for row in rows]
+
+    def to_recheck(self) -> list[Lead]:
+        """ما قد تفتحه لاحقًا؛ ما رددت عليه أو استبعدته لا يحتاج إلى فحص."""
+        rows = self.conn.execute(
+            """SELECT * FROM leads WHERE status IN ('new', 'reviewed')
+               AND COALESCE(feedback, 'good') = 'good'""")
+        return [self._to_lead(row) for row in rows]
+
+    def save_availability(self, leads: list[Lead]) -> None:
+        with self.conn:
+            self.conn.executemany("UPDATE leads SET availability = ?, text = ? WHERE id = ?",
+                                  [(lead.availability, lead.text, lead.id) for lead in leads])
+
+    def mark_notified(self, leads: list[Lead]) -> None:
+        with self.conn:
+            self.conn.executemany("UPDATE leads SET notified_at = ? WHERE id = ?",
+                                  [(utc_now(), lead.id) for lead in leads])
+
+    def _append_csv(self, leads: list[Lead]) -> None:
+        is_new = not self.csv_path.exists() or self.csv_path.stat().st_size == 0
+        # BOM في بداية الملف حتى يعرض Excel العربية صحيحة
+        with self.csv_path.open("a", newline="", encoding="utf-8-sig" if is_new else "utf-8") as f:
+            writer = csv.writer(f)
+            if is_new:
+                writer.writerow(COLUMNS)
+            writer.writerows([_csv_safe(getattr(lead, c)) for c in COLUMNS] for lead in leads)
+
+    @staticmethod
+    def _to_lead(row: sqlite3.Row) -> Lead:
+        lead = Lead(**{c: row[c] for c in DB_COLUMNS if c != "id"})
+        lead.id = row["id"]
+        return lead
+
+
+def _csv_safe(value):
+    """يمنع Excel من تنفيذ نص منشور كمعادلة."""
+    return "'" + value if isinstance(value, str) and value.startswith(("=", "+", "-", "@")) else value

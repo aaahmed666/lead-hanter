@@ -1,0 +1,417 @@
+{
+  "app": {
+    "name": "Request notebook",
+    "description": "Students' questions about graduation projects, by the day they were posted",
+    "skip": "Skip to content"
+  },
+  "nav": {
+    "label": "Pages",
+    "leads": "Requests",
+    "search": "Search",
+    "today": "Today",
+    "pipeline": "Follow-up",
+    "report": "Report"
+  },
+  "prefs": {
+    "language": "العربية",
+    "theme": "Switch between light and dark"
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "retry": "Try again",
+    "undo": "Undo",
+    "loading": "Loading",
+    "copy": "Copy",
+    "delete": "Delete",
+    "confirmDelete": "Confirm delete"
+  },
+  "errors": {
+    "title": "The data did not load",
+    "server_error": "The tool's files could not be read. Run python main.py once, then try again.",
+    "config_invalid": "config.yaml has a formatting mistake. Fix it, then try again.",
+    "config_changed": "config.yaml was changed elsewhere, so the list was refreshed. Make your edit again.",
+    "lead_not_found": "This request no longer exists.",
+    "list_empty": "Keep at least one phrase.",
+    "invalid_phrase": "The phrase is empty, repeated or too long.",
+    "search_running": "A search is already running. Wait for it to finish.",
+    "python_missing": "The Python environment (.venv) was not found. Install the tool as the README says.",
+    "network": "The local server is not answering. Check that pnpm start is still running.",
+    "unknown": "That did not go through. Try again.",
+    "bad_link": "The link is not valid. Copy all of it, starting with https.",
+    "text_needed": "Paste the text of the post. Only X posts can be read from their link.",
+    "post_unavailable": "The post was deleted or its account is private.",
+    "add_failed": "The request was not saved. Try again; details are in logs/app.log.",
+    "site_unreachable": "The public site did not answer. Check SITE_URL and SITE_TOKEN in the .env file.",
+    "telegram_token_invalid": "The token is not correct. Copy all of it from BotFather.",
+    "telegram_unreachable": "Telegram did not answer. Try again shortly.",
+    "telegram_start_missing": "Start has not arrived yet. Open the bot with the button, press Start, then confirm.",
+    "telegram_not_ready": "Link the bot first.",
+    "telegram_failed": "The Telegram step did not finish. Details are in logs/app.log.",
+    "alarm_failed": "The alarm did not run. Details are in logs/app.log."
+  },
+  "leads": {
+    "title": "What students posted",
+    "stale": "None were posted in the last 7 days.",
+    "view": {
+      "label": "Status",
+      "todo": "To rate",
+      "good": "Good match",
+      "replied": "Contacted",
+      "rejected": "Rejected",
+      "all": "All"
+    },
+    "age": {
+      "label": "Posted within",
+      "7": "7 days",
+      "30": "30 days",
+      "120": "120 days",
+      "all": "Any time"
+    },
+    "searchLabel": "Search posts and notes",
+    "published": "Posted {{date}}",
+    "collected": "Found {{date}}, post date unknown",
+    "score": "Score {{score}} of 10",
+    "foundBy": "Found by:",
+    "open": "Open post",
+    "rate": "Rate this result",
+    "feedback": {
+      "good": "Good match",
+      "ad": "Ad",
+      "irrelevant": "Not relevant"
+    },
+    "saved": "Rating saved",
+    "note": {
+      "add": "Add a note",
+      "edit": "Edit note",
+      "label": "Your note",
+      "hint": "For example: engineering student, needs an idea only",
+      "saved": "Note saved"
+    },
+    "empty": {
+      "filtered": "No requests match these filters",
+      "filteredHint": "Widen the dates or pick another status.",
+      "clear": "Clear filters",
+      "none": "The tool has not collected any requests yet",
+      "noneHint": "Run it from the lead-hunter folder, then refresh this page:",
+      "youtubeHint": "Searching YouTube and its comments in full needs YOUTUBE_API_KEY in the .env file. If it is there, change the filters."
+    },
+    "pages": {
+      "label": "Pages of requests",
+      "previous": "Previous",
+      "next": "Next",
+      "position": "Page {{page}} of {{pages}}"
+    },
+    "kind": {
+      "label": "Type",
+      "request": "Asking for help",
+      "mention": "No request",
+      "club": "Student clubs",
+      "all": "All"
+    },
+    "platform": {
+      "label": "Platform",
+      "all": "All"
+    },
+    "availability": {
+      "gone": "Post deleted",
+      "private": "Private account, the post will not open"
+    },
+    "summary_zero": "No available results of this type yet.",
+    "summary_one": "One available result, from {{newest}}.",
+    "summary_other": "{{formatted}} available results, the newest from {{newest}}.",
+    "post": {
+      "frame": "Original post on {{platform}}",
+      "savedText": "Post not showing? Read the saved text"
+    },
+    "reply": {
+      "title": "Suggested reply",
+      "kind": "How to reach out",
+      "comment": "Reply to the post",
+      "message": "Private message",
+      "openComment": "Copy and open reply",
+      "openMessage": "Copy and open account",
+      "copy": "Copy",
+      "another": "Another suggestion",
+      "copied": "Text copied",
+      "copyFailed": "Copying failed. Select the text and copy it yourself.",
+      "hint": "Edit the text to fit the post, then send it yourself. Nothing is sent from here."
+    },
+    "unknownDate": "Unknown date",
+    "sort": {
+      "label": "Order",
+      "best": "Most important first",
+      "newest": "Newest first"
+    },
+    "details": {
+      "title": "Country, university and specialty",
+      "country": "Country",
+      "university": "University",
+      "specialty": "Specialty",
+      "all": "All"
+    },
+    "country": {
+      "all": "All",
+      "sa": "Saudi Arabia",
+      "other": "Outside Saudi Arabia",
+      "unknown": "Unclear"
+    },
+    "source": {
+      "manual": "Added by you",
+      "site": "Sent through the site form"
+    },
+    "contact": {
+      "label": "Student's contact:",
+      "copied": "Contact copied",
+      "deleted": "Contact deleted"
+    }
+  },
+  "platform": {
+    "x": "X",
+    "youtube": "YouTube",
+    "tiktok": "TikTok",
+    "instagram": "Instagram",
+    "facebook": "Facebook",
+    "linkedin": "LinkedIn",
+    "telegram": "Telegram",
+    "snapchat": "Snapchat",
+    "threads": "Threads",
+    "reddit": "Reddit",
+    "discord": "Discord",
+    "whatsapp": "WhatsApp",
+    "website": "Site",
+    "other": "Other source"
+  },
+  "intent": {
+    "idea": "Looking for an idea",
+    "data": "Data analysis or survey",
+    "writing": "Writing and references",
+    "general": "General question",
+    "club": "Student club",
+    "mention": "Not asking for help"
+  },
+  "search": {
+    "title": "What the tool looks for",
+    "intro": "Change what the tool searches for. Each change is saved to config.yaml and used on the next run.",
+    "attention_zero": "No phrase needs a change.",
+    "attention_one": "One phrase needs a change.",
+    "attention_other": "{{formatted}} phrases need a change.",
+    "queries": {
+      "title": "Search phrases",
+      "hint": "Write them the way a student would. site:x.com picks the platform.",
+      "add": "Add phrase",
+      "field": "New phrase"
+    },
+    "keywords": {
+      "title": "Required words",
+      "hint": "A post with none of these is not saved. They are also the YouTube searches.",
+      "add": "Add word",
+      "field": "New word"
+    },
+    "exclude": {
+      "title": "Ad phrases",
+      "hint": "A post with any of these is dropped before saving.",
+      "add": "Add ad phrase",
+      "field": "New ad phrase"
+    },
+    "edit": "Edit {{phrase}}",
+    "editField": "Edit phrase",
+    "remove": "Remove {{phrase}}",
+    "removed": "Phrase removed",
+    "saved": "Change saved",
+    "formError": {
+      "required": "Write the phrase first.",
+      "too_long": "Shorten it to 200 characters or fewer.",
+      "duplicate": "This phrase is already in the list."
+    },
+    "advice": {
+      "good": "Working well",
+      "review": "Waiting for your rating",
+      "untested": "Not tried yet",
+      "blocked": "Stopped by a CAPTCHA",
+      "failed": "Search failed",
+      "no_results": "No results",
+      "mostly_ads": "Mostly ads",
+      "off_topic": "Off topic",
+      "rejected": "All results rejected"
+    },
+    "adviceHint": {
+      "good": "It finds requests you rated as a good match.",
+      "review": "Rate its results on the Requests page to learn whether it helps.",
+      "untested": "Its result appears after the next run.",
+      "blocked": "Run the tool with --interactive and solve the check yourself.",
+      "failed": "See logs/app.log. The search engine's selectors may need an update.",
+      "no_results": "Try something shorter, or drop the quotation marks.",
+      "mostly_ads": "Add the advertisers' wording to the ad phrases below.",
+      "off_topic": "Its results never mention a graduation project. Make it more specific.",
+      "rejected": "You rejected everything it found. Reword it or remove it."
+    },
+    "lastRun": "Last run {{ago}}: {{found}} found, {{relevant}} on topic, {{ads}} ads.",
+    "ratings": "{{leads}} saved, {{good}} rated a good match.",
+    "run": {
+      "title": "Run the search",
+      "hint": "Or from the lead-hunter folder, in a terminal:",
+      "copy": "Copy command",
+      "copied": "Command copied"
+    },
+    "emptyList": "This list is empty.",
+    "universities": {
+      "title": "Universities",
+      "hint": "The tool searches each university in turn, starting with those not searched yet.",
+      "add": "Add university",
+      "field": "New university or college"
+    },
+    "topics": {
+      "title": "University topics",
+      "hint": "Each topic is searched with each university. A new topic makes the round longer.",
+      "add": "Add topic",
+      "field": "New topic"
+    },
+    "clubs": {
+      "title": "Student club words",
+      "hint": "A post with one of these that is not a student's request is listed under clubs.",
+      "add": "Add club word",
+      "field": "New club word"
+    },
+    "coverage": {
+      "label": "Progress of the university round",
+      "progress": "{{done}} of {{total}} searches done.",
+      "remaining": "About {{runs}} runs left, at {{perRun}} searches each.",
+      "platforms": "Platforms:",
+      "found_zero": "none found",
+      "found_one": "1 found",
+      "found_other": "{{formatted}} found"
+    }
+  },
+  "searchNow": {
+    "action": "Fetch new results",
+    "running": "Searching. This can take a few minutes. If a CAPTCHA appears in the Chrome window, solve it yourself.",
+    "failed": "The search stopped before it finished. See logs/app.log.",
+    "done_zero": "Search finished. Nothing new.",
+    "done_one": "Search finished. 1 new result.",
+    "done_other": "Search finished. {{formatted}} new results."
+  },
+  "stage": {
+    "label": "Student's stage",
+    "replied": "Replied",
+    "interested": "Interested",
+    "agreed": "Agreed",
+    "done": "Finished",
+    "ignored": "Stopped"
+  },
+  "service": {
+    "label": "Needs",
+    "all": "All",
+    "project": "Project",
+    "survey": "Survey and analysis",
+    "thesis": "Master's and PhD",
+    "idea": "Project idea"
+  },
+  "specialty": {
+    "cs": "Computer science",
+    "is": "Information systems",
+    "it": "IT and security",
+    "business": "Business",
+    "engineering": "Engineering",
+    "health": "Health",
+    "psychology": "Psychology and sociology",
+    "education": "Education",
+    "media": "Media",
+    "languages": "Languages and translation",
+    "law": "Law",
+    "design": "Design"
+  },
+  "today": {
+    "title": "Answer today",
+    "intro": "The new requests that matter most: clear and recent first, without requests from outside Saudi Arabia.",
+    "due_zero": "Nobody is waiting for a reminder.",
+    "due_one": "One student has not answered for two days.",
+    "due_other": "{{formatted}} students have not answered for two days.",
+    "openPipeline": "Open follow-up",
+    "empty": "You have answered every important request",
+    "emptyHint": "Fetch new results, or add a request you saw in a group."
+  },
+  "quickAdd": {
+    "title": "Add a request you saw",
+    "hint": "Paste the post or its link. Phone numbers and accounts are removed before saving.",
+    "text": "Text of the post",
+    "url": "Link to the post (optional)",
+    "platform": "Where did you see it?",
+    "action": "Add request",
+    "added": "Request added: {{service}}, score {{score}} of 10",
+    "exists": "This request is already saved.",
+    "required": "Paste the post or its link."
+  },
+  "pipeline": {
+    "title": "Student follow-up",
+    "intro": "Change the stage as the conversation moves on.",
+    "due": "Remind them today",
+    "dueHint": "You replied two or more days ago and recorded no answer.",
+    "reminded": "Reminded now",
+    "remindedToast": "Back on this list in two days if there is no answer",
+    "since": "{{ago}}",
+    "empty": "Nobody here now.",
+    "emptyAll": "You are not following up with anyone yet",
+    "emptyAllHint": "When you answer a request, press “Replied” on its card and it appears here.",
+    "openToday": "Open today's requests"
+  },
+  "report": {
+    "title": "Where do clients come from?",
+    "intro": "A request counts on the day the tool found it, a stage on the day the student reached it.",
+    "period": {
+      "label": "Period",
+      "7": "Last 7 days",
+      "30": "Last 30 days",
+      "all": "All time"
+    },
+    "total": "Total",
+    "platforms": "Platforms",
+    "groups": "Groups",
+    "queries": "Search phrases",
+    "columns": {
+      "found": "Requests",
+      "contacted": "Contacted",
+      "interested": "Interested",
+      "clients": "Agreed"
+    },
+    "empty": "Nothing in this period.",
+    "manual": "Added by you",
+    "site": "Site form"
+  },
+  "automation": {
+    "title": "Automatic search",
+    "hint": "Works while this dashboard runs on your computer. A Chrome window opens, and waits 3 minutes for you if a CAPTCHA appears.",
+    "state": "Status",
+    "on": "On",
+    "off": "Off",
+    "every": "Every",
+    "saved": "Setting saved",
+    "services": "Connected services",
+    "ready": "Ready",
+    "missing": "Add {{keys}} to the .env file",
+    "telegram": "Telegram alert for strong requests",
+    "youtube": "YouTube comments",
+    "site": "Requests from the public site",
+    "pull": "Fetch site requests",
+    "pulled_zero": "No new requests from the site.",
+    "pulled_one": "One new request arrived from the site.",
+    "pulled_other": "{{formatted}} new requests arrived from the site.",
+    "hours_one": "hour",
+    "hours_other": "{{formatted}} hours",
+    "notLinked": "Not linked, follow the steps below",
+    "alarmHint": "When the search needs a CAPTCHA, an alarm sounds, the whole screen flashes, and the Chrome window comes to the front. It goes quiet as soon as you move the mouse there.",
+    "tryAlarm": "Try the alarm"
+  },
+  "telegram": {
+    "title": "Link Telegram",
+    "tokenHint": "Paste the token you got from",
+    "token": "Bot token",
+    "saveToken": "Save token",
+    "startHint": "Open the bot and press Start, then come back and press “Confirm link”.",
+    "openBot": "Open the bot",
+    "confirm": "Confirm link",
+    "linked": "Linked. A message is waiting in Telegram",
+    "test": "Send a test message",
+    "testSent": "Test message sent"
+  }
+}

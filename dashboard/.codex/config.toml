@@ -1,0 +1,9 @@
+# Codex project config. Codex reads it only when this project is trusted
+# (it asks on first run, or add the path under [projects] in ~/.codex/config.toml).
+
+[mcp_servers.context7]
+url = "https://mcp.context7.com/mcp"
+
+[mcp_servers.playwright]
+command = "npx"
+args = ["-y", "@playwright/mcp@latest"]
