@@ -1,0 +1,21 @@
+---
+name: lead-hunter-ops
+description: Running, changing, testing or pushing the lead-hunter tool and its dashboard, including the search timer, the share link and Telegram alerts. Use before restarting the dashboard, editing its code, or pushing to GitHub.
+---
+
+# Running lead-hunter
+
+- Dashboard code rules: `lead-hunter/dashboard/AGENTS.md`. Do not use `@rgeeb/ui`. No login: people get personal links.
+- Node: `export PATH=~/.nvm/versions/node/v22.17.0/bin:$PATH`. Python: `lead-hunter/.venv`.
+- Dashboard: `pnpm build && pnpm start` in `lead-hunter/dashboard`, port 3010. The share link is a tunnel to that port and survives a dashboard restart.
+- Timer choices are `SEARCH_EVERY_HOURS` in `dashboard/src/lib/constants.ts`; 0 means nonstop. The chosen value is in `lead-hunter/data/settings.json`. `config.yaml` is read again on every search.
+- Before a build or a phrase test, set the timer off and wait for the running `main.py` by its process id. `pgrep -f "main.py"` inside a waiting loop finds the loop itself and never ends.
+
+## Checks, run together
+`pytest -q`; in the dashboard: `npx vitest run`, `pnpm typecheck`, `pnpm lint`, `pnpm i18n:check`, `pnpm size:check`, `npx playwright test`.
+
+## Pushing
+The GitHub repo is public. Push only when the user asks. First search the diff for phone numbers, emails, tokens and student data; those stay in `.env` and `data/`, which git ignores.
+
+## The tool never
+Sends messages or comments, signs in to a platform, solves a CAPTCHA, joins groups, or collects phones, emails or accounts.
