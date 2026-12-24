@@ -22,6 +22,7 @@ export const useLeads = (filters: LeadFilters) =>
     queryKey: queryKeys.leadsPage(filters),
     queryFn: () => api<LeadsPage>(`/leads?${filtersToQuery(filters)}`),
     placeholderData: keepPreviousData,
+    refetchInterval: REFRESH_MS,
   });
 
 export function useUpdateLead() {
@@ -35,6 +36,8 @@ export function useUpdateLead() {
         client.invalidateQueries({ queryKey: queryKeys.leads }),
         client.invalidateQueries({ queryKey: queryKeys.searchConfig }),
       ]),
+    // Most often someone else took the student a moment ago, so show who.
+    onError: () => client.invalidateQueries({ queryKey: queryKeys.leads }),
   });
 }
 
@@ -47,7 +50,11 @@ export const useToday = () =>
   });
 
 export const usePipeline = () =>
-  useQuery({ queryKey: queryKeys.pipeline, queryFn: () => api<PipelinePage>("/pipeline") });
+  useQuery({
+    queryKey: queryKeys.pipeline,
+    queryFn: () => api<PipelinePage>("/pipeline"),
+    refetchInterval: REFRESH_MS,
+  });
 
 export const useReport = (period: ReportPeriod) =>
   useQuery({

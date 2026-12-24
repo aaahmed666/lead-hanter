@@ -2,12 +2,13 @@ import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { LIMITS } from "@/lib/constants";
 import { stageOf } from "@/lib/leads";
-import { FEEDBACKS, STATUSES, type Lead, type LeadPatch, type QueryStats } from "@/types";
+import { isTakenByOther } from "@/lib/team";
+import { FEEDBACKS, STATUSES, type Lead, type LeadPatch, type QueryStats, type Viewer } from "@/types";
 import { ApiError } from "./http";
 import { dbPath } from "./paths";
 
 const COLUMNS =
-  "id, platform, text, url, published_at, collected_at, score, intent, status, query, feedback, note, availability, service, university, specialty, country, stage_at, (SELECT contact FROM contacts WHERE lead_id = leads.id) AS contact";
+  "id, platform, text, url, published_at, collected_at, score, intent, status, query, feedback, note, availability, service, university, specialty, country, stage_at, assignee, (SELECT contact FROM contacts WHERE lead_id = leads.id) AS contact";
 const BUSY_TIMEOUT = "PRAGMA busy_timeout = 3000";
 
 /** Python owns the schema. No file yet means the tool has not run, which is an empty list and not an error. */
@@ -52,11 +53,12 @@ export function deleteContact(id: string): Lead {
 }
 
 export function parsePatch(body: Record<string, unknown>): LeadPatch {
-  const { status, feedback, note } = body;
+  const { status, feedback, note, claim } = body;
   const valid =
     Object.keys(body).length > 0 &&
-    Object.keys(body).every((key) => ["status", "feedback", "note"].includes(key)) &&
+    Object.keys(body).every((key) => ["status", "feedback", "note", "claim"].includes(key)) &&
     (status === undefined || STATUSES.some((s) => s === status)) &&
+    (claim === undefined || typeof claim === "boolean") &&
     (feedback === undefined || feedback === null || FEEDBACKS.some((f) => f === feedback)) &&
     (note === undefined || note === null || (typeof note === "string" && note.length <= LIMITS.NOTE));
   if (!valid) throw new ApiError(422, "invalid_body");
@@ -65,18 +67,39 @@ export function parsePatch(body: Record<string, unknown>): LeadPatch {
     : (body as LeadPatch);
 }
 
-export function updateLead(id: string, patch: LeadPatch): Lead {
+/** What to write in the row: the plain values, when the stage began, and who has the student. */
+function toColumns({ claim, ...patch }: LeadPatch, lead: Lead, me: string) {
+  const columns: Record<string, string | null> = { ...patch };
+  const stage = patch.status ? stageOf({ status: patch.status }) : null;
+  // Sending the same stage again restarts its reminder.
+  if (patch.status) columns.stage_at = stage ? new Date().toISOString() : null;
+  if (claim !== undefined) columns.assignee = claim ? me : null;
+  // Whoever writes to a student first has taken them.
+  else if (stage && lead.assignee === null) columns.assignee = me;
+  return columns;
+}
+
+export function updateLead(id: string, patch: LeadPatch, { name, owner }: Viewer): Lead {
   const updated = withDb<Lead | null>(null, false, (db) => {
-    // Keys were checked against a fixed list in parsePatch, so they are safe in the statement.
-    const keys = Object.keys(patch) as (keyof LeadPatch)[];
-    const values: Record<string, string | null> = Object.fromEntries(
-      keys.map((key) => [key, patch[key] ?? null]),
-    );
-    // Sending the same stage again restarts its reminder.
-    if (patch.status) values.stage_at = stageOf({ status: patch.status }) ? new Date().toISOString() : null;
-    const assignments = Object.keys(values).map((key) => `${key} = ?`);
-    db.prepare(`UPDATE leads SET ${assignments.join(", ")} WHERE id = ?`).run(...Object.values(values), id);
-    return readLead(db, id);
+    // Locked before the read, so two people who press at the same moment cannot both take one student.
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const lead = readLead(db, id);
+      if (!lead) return null;
+      const isRelease = patch.claim === false && owner;
+      const touchesClaim = patch.claim !== undefined || (patch.status && stageOf({ status: patch.status }));
+      if (touchesClaim && !isRelease && isTakenByOther(lead, name)) throw new ApiError(409, "lead_taken");
+      const columns = toColumns(patch, lead, name);
+      // Keys come from the fixed list in parsePatch and from toColumns, so they are safe in the statement.
+      const assignments = Object.keys(columns).map((key) => `${key} = ?`);
+      db.prepare(`UPDATE leads SET ${assignments.join(", ")} WHERE id = ?`).run(
+        ...Object.values(columns),
+        id,
+      );
+      return readLead(db, id);
+    } finally {
+      db.exec("COMMIT");
+    }
   });
   if (!updated) throw new ApiError(404, "lead_not_found");
   return updated;

@@ -3,10 +3,13 @@
 import { Check, Megaphone, StickyNote, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { AssigneeControl } from "@/components/AssigneeControl";
 import { StageControl } from "@/components/StageControl";
 import { Button, pressedClass } from "@/components/ui/Button";
 import { useSaveLead } from "@/components/useSaveLead";
 import { stageOf } from "@/lib/leads";
+import { isTakenByOther } from "@/lib/team";
+import { useViewer } from "@/providers/ViewerProvider";
 import { FEEDBACKS, type Feedback, type Lead } from "@/types";
 import { NoteForm } from "./NoteForm";
 
@@ -16,6 +19,7 @@ export function LeadReview({ lead }: { lead: Lead }) {
   const { t } = useTranslation();
   const [editingNote, setEditingNote] = useState(false);
   const { save, pending } = useSaveLead(lead);
+  const { name: me } = useViewer();
   const inContact = stageOf(lead) !== null;
 
   const rate = (feedback: Feedback) => {
@@ -51,7 +55,8 @@ export function LeadReview({ lead }: { lead: Lead }) {
           </Button>
         )}
       </div>
-      <StageControl lead={lead} pending={pending} onSave={save} />
+      <AssigneeControl lead={lead} pending={pending} onSave={save} />
+      <StageControl lead={lead} pending={pending} onSave={save} locked={isTakenByOther(lead, me)} />
       {editingNote ? (
         <NoteForm lead={lead} onClose={() => setEditingNote(false)} />
       ) : (

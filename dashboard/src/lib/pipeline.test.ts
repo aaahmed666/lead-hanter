@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { makeLead } from "@/test/fixtures";
+import type { AssigneeFilter } from "@/types";
 import { DAY_MS } from "./constants";
+import { DEFAULT_FILTERS, selectLeads } from "./leads";
 import { selectPipeline, selectToday } from "./pipeline";
 import { buildReport, groupOf } from "./report";
 
@@ -86,4 +88,23 @@ describe("report", () => {
     ["x", "https://x.com/a/status/1", null],
     ["whatsapp", "", null],
   ])("group of %s %s", (platform, url, group) => expect(groupOf({ platform, url })).toBe(group));
+});
+
+describe("who answers", () => {
+  const leads = [null, "owner", "سارة"].map((assignee, i) => makeLead({ id: `a${i}`, assignee }));
+  const shown = (assignee: AssigneeFilter, me: string) =>
+    selectLeads(leads, { ...DEFAULT_FILTERS, assignee }, NOW, me).items.map((lead) => lead.id);
+
+  it("filters by the person looking", () => {
+    expect(shown("free", "سارة")).toEqual(["a0"]);
+    expect(shown("mine", "سارة")).toEqual(["a2"]);
+    expect(shown("others", "سارة")).toEqual(["a1"]);
+    expect(shown("mine", "owner")).toEqual(["a1"]);
+  });
+  it("counts what each person took", () => {
+    expect(buildReport(leads, "all", NOW).people.map((row) => [row.name, row.found])).toEqual([
+      ["owner", 1],
+      ["سارة", 1],
+    ]);
+  });
 });

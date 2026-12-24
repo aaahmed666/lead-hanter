@@ -1,31 +1,38 @@
-export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-  ) {
-    super(code);
-  }
-}
+import type { Viewer } from "@/types";
+import { ApiError } from "./errors";
+import { assertSameSite, viewerOf } from "./team";
 
-const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/;
+export { ApiError };
 
-/** The app has no sign-in, so it answers this machine only: no other host name, no other site's page. */
-function assertLocal(request: Request) {
-  const host = request.headers.get("host") ?? "";
-  const origin = request.headers.get("origin");
-  if (!LOCAL_HOST.test(host) || (origin && origin !== `http://${host}`)) throw new ApiError(403, "not_local");
-}
+const NO_STORE = { "Cache-Control": "no-store" };
 
-export async function handle(request: Request, run: () => unknown): Promise<Response> {
+export async function answer(run: () => unknown, headers: () => HeadersInit = () => ({})): Promise<Response> {
   try {
-    assertLocal(request);
-    return Response.json(await run(), { headers: { "Cache-Control": "no-store" } });
+    const body = await run();
+    return Response.json(body, { headers: { ...NO_STORE, ...headers() } });
   } catch (error) {
-    if (error instanceof ApiError) return Response.json({ code: error.code }, { status: error.status });
+    if (error instanceof ApiError)
+      return Response.json({ code: error.code }, { status: error.status, headers: NO_STORE });
     console.error(error);
-    return Response.json({ code: "server_error" }, { status: 500 });
+    return Response.json({ code: "server_error" }, { status: 500, headers: NO_STORE });
   }
 }
+
+/** For the owner and the members who came with their link. */
+export const handle = (request: Request, run: (viewer: Viewer) => unknown): Promise<Response> =>
+  answer(() => {
+    assertSameSite(request);
+    const viewer = viewerOf(request.headers);
+    if (!viewer) throw new ApiError(401, "signed_out");
+    return run(viewer);
+  });
+
+/** Settings, keys and anything that cannot be undone: only at the machine itself. */
+export const handleOwner = (request: Request, run: () => unknown): Promise<Response> =>
+  handle(request, ({ owner }) => {
+    if (!owner) throw new ApiError(403, "owner_only");
+    return run();
+  });
 
 export async function readObject(request: Request): Promise<Record<string, unknown>> {
   if (!request.headers.get("content-type")?.startsWith("application/json"))

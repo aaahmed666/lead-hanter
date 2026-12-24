@@ -6,17 +6,21 @@ import { useTranslation } from "react-i18next";
 import { ContactBox } from "@/components/ContactBox";
 import { LeadBadges } from "@/components/LeadBadges";
 import { PlatformIcon } from "@/components/PlatformIcon";
+import { AssigneeControl } from "@/components/AssigneeControl";
 import { StageControl } from "@/components/StageControl";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { useSaveLead } from "@/components/useSaveLead";
 import { formatAgo } from "@/lib/format";
 import { httpsUrl } from "@/lib/url";
+import { isTakenByOther } from "@/lib/team";
+import { useViewer } from "@/providers/ViewerProvider";
 import type { Lead } from "@/types";
 
 /** One student in follow-up. `due` adds the reminder button. */
 export const PipelineRow = memo(function PipelineRow({ lead, due = false }: { lead: Lead; due?: boolean }) {
   const { t, i18n } = useTranslation();
   const { save, pending } = useSaveLead(lead);
+  const { name: me } = useViewer();
   const url = httpsUrl(lead.url);
   return (
     <li className="flex flex-col gap-3 border-t border-line p-4 first:border-t-0 sm:px-6">
@@ -57,14 +61,15 @@ export const PipelineRow = memo(function PipelineRow({ lead, due = false }: { le
           variant="primary"
           icon={<BellRing />}
           className="self-start"
-          disabled={pending !== null}
+          disabled={pending !== null || isTakenByOther(lead, me)}
           loading={pending?.status === "replied"}
           onClick={() => void save({ status: "replied" }, t("pipeline.remindedToast"))}
         >
           {t("pipeline.reminded")}
         </Button>
       )}
-      <StageControl lead={lead} pending={pending} onSave={save} />
+      <AssigneeControl lead={lead} pending={pending} onSave={save} />
+      <StageControl lead={lead} pending={pending} onSave={save} locked={isTakenByOther(lead, me)} />
     </li>
   );
 });

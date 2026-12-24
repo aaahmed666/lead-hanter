@@ -9,6 +9,7 @@
     "dev": "next dev --turbopack -H 127.0.0.1 -p 3010",
     "build": "next build",
     "start": "next start -H 127.0.0.1 -p 3010",
+    "share": "node scripts/share.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "i18n:check": "node scripts/check-i18n.mjs",

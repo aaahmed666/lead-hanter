@@ -6,7 +6,15 @@ import { useTranslation } from "react-i18next";
 import { Card } from "@/components/ui/Card";
 import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
 import { DEBOUNCE_MS } from "@/lib/constants";
-import { AGE_FILTERS, LEAD_KINDS, LEAD_SORTS, LEAD_VIEWS, SERVICE_FILTERS } from "@/lib/leads";
+import {
+  AGE_FILTERS,
+  ASSIGNEE_FILTERS,
+  LEAD_KINDS,
+  LEAD_SORTS,
+  LEAD_VIEWS,
+  SERVICE_FILTERS,
+} from "@/lib/leads";
+import { useViewer } from "@/providers/ViewerProvider";
 import type { LeadFilters as Filters } from "@/types";
 import { DetailFilters } from "./DetailFilters";
 
@@ -29,6 +37,12 @@ export function LeadFilters({ filters, universities, specialties, onChange }: Le
   const sorts = useMemo(() => LEAD_SORTS.map((value) => ({ value, label: t(`leads.sort.${value}`) })), [t]);
   const services = useMemo(
     () => SERVICE_FILTERS.map((value) => ({ value, label: t(`service.${value}`) })),
+    [t],
+  );
+
+  const { team } = useViewer();
+  const assignees = useMemo(
+    () => ASSIGNEE_FILTERS.map((value) => ({ value, label: t(`team.filter.${value}`) })),
     [t],
   );
 
@@ -67,6 +81,14 @@ export function LeadFilters({ filters, universities, specialties, onChange }: Le
         options={views}
         onChange={(view) => onChange({ view })}
       />
+      {team && (
+        <ChoiceGroup
+          label={t("team.filter.label")}
+          value={filters.assignee}
+          options={assignees}
+          onChange={(assignee) => onChange({ assignee })}
+        />
+      )}
       <ChoiceGroup
         label={t("leads.age.label")}
         value={filters.age}

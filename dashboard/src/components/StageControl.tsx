@@ -20,10 +20,12 @@ interface StageControlProps {
   lead: Lead;
   pending: LeadPatch | null;
   onSave: SaveLead;
+  /** Someone else writes to this student. */
+  locked?: boolean;
 }
 
 /** Pressing the current stage again takes the student out of follow-up. */
-export function StageControl({ lead, pending, onSave }: StageControlProps) {
+export function StageControl({ lead, pending, onSave, locked = false }: StageControlProps) {
   const { t } = useTranslation();
   return (
     <div role="group" aria-label={t("stage.label")} className="flex flex-wrap items-center gap-2">
@@ -33,7 +35,7 @@ export function StageControl({ lead, pending, onSave }: StageControlProps) {
           icon={ICONS[stage]}
           className={pressedClass}
           aria-pressed={lead.status === stage}
-          disabled={pending !== null}
+          disabled={locked || pending !== null}
           loading={pending?.status === stage}
           onClick={() => void onSave({ status: lead.status === stage ? "reviewed" : stage })}
         >

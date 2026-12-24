@@ -10,6 +10,7 @@ import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ErrorMessage, Skeleton } from "@/components/ui/states";
 import { REPORT_PERIODS } from "@/lib/report";
+import { usePersonName, useViewer } from "@/providers/ViewerProvider";
 import { useReport } from "@/services/leads";
 import type { ReportPeriod } from "@/types";
 import { ReportTable } from "./ReportTable";
@@ -20,6 +21,8 @@ export function ReportView() {
   const { t } = useTranslation();
   const [period, setPeriod] = useState<ReportPeriod>("7");
   const report = useReport(period);
+  const { team } = useViewer();
+  const personName = usePersonName();
   const periods = useMemo(
     () => REPORT_PERIODS.map((value) => ({ value, label: t(`report.period.${value}`) })),
     [t],
@@ -51,6 +54,13 @@ export function ReportView() {
             rows={[report.data.total]}
             nameOf={() => t(`report.period.${period}`)}
           />
+          {team && (
+            <ReportTable
+              title={t("report.people")}
+              rows={report.data.people}
+              nameOf={(name) => <bdi>{personName(name)}</bdi>}
+            />
+          )}
           <ReportTable
             title={t("report.platforms")}
             rows={report.data.platforms}

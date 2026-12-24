@@ -2,6 +2,7 @@ import {
   SERVICES,
   STAGES,
   type AgeFilter,
+  type AssigneeFilter,
   type CountryFilter,
   type Lead,
   type LeadFilters,
@@ -15,6 +16,7 @@ import {
 import { normalizeArabic } from "./arabic";
 import { DAY_MS, PAGE_SIZE } from "./constants";
 import { byPriority, publishedMs } from "./rank";
+import { isTakenByOther, OWNER } from "./team";
 
 export const LEAD_VIEWS: LeadView[] = ["todo", "good", "replied", "rejected", "all"];
 export const LEAD_KINDS: LeadKind[] = ["request", "mention", "club", "all"];
@@ -35,6 +37,7 @@ export const AGE_FILTERS: AgeFilter[] = ["7", "30", "120", "all"];
 export const LEAD_SORTS: LeadSort[] = ["best", "newest"];
 export const SERVICE_FILTERS: (Service | "all")[] = ["all", ...SERVICES];
 export const COUNTRY_FILTERS: CountryFilter[] = ["all", "sa", "unknown", "other"];
+export const ASSIGNEE_FILTERS: AssigneeFilter[] = ["all", "free", "mine", "others"];
 export const DEFAULT_FILTERS: LeadFilters = {
   kind: "request",
   platform: "all",
@@ -43,6 +46,7 @@ export const DEFAULT_FILTERS: LeadFilters = {
   sort: "best",
   service: "all",
   country: "all",
+  assignee: "all",
   university: "all",
   specialty: "all",
   q: "",
@@ -83,6 +87,13 @@ const isWithinDays = (lead: Lead, days: number, now: number) => now - publishedM
 const FRESH_DAYS = 7;
 export const isFresh = (lead: Lead, now = Date.now()) => isWithinDays(lead, FRESH_DAYS, now);
 
+const IN_HANDS: Record<AssigneeFilter, (lead: Lead, me: string) => boolean> = {
+  all: () => true,
+  free: (lead) => lead.assignee === null,
+  mine: (lead, me) => lead.assignee === me,
+  others: isTakenByOther,
+};
+
 const matchesDetails = (lead: Lead, { service, country, university, specialty }: LeadFilters) =>
   (service === "all" || lead.service === service) &&
   (country === "all" || (lead.country ?? "unknown") === country) &&
@@ -92,7 +103,12 @@ const matchesDetails = (lead: Lead, { service, country, university, specialty }:
 const distinct = (values: (string | null)[]) =>
   [...new Set(values.filter((value) => value !== null))].toSorted((a, b) => a.localeCompare(b, "ar"));
 
-export function selectLeads(leads: Lead[], filters: LeadFilters, now = Date.now()): LeadsPage {
+export function selectLeads(
+  leads: Lead[],
+  filters: LeadFilters,
+  now = Date.now(),
+  me: string = OWNER,
+): LeadsPage {
   const words = normalizeArabic(filters.q).split(" ").filter(Boolean);
   const ofKind = leads.filter((lead) => isOfKind(lead, filters.kind));
   const open = ofKind.filter((lead) => !isUnavailable(lead));
@@ -100,6 +116,7 @@ export function selectLeads(leads: Lead[], filters: LeadFilters, now = Date.now(
   const sorted = filters.sort === "newest" ? byDate : ofKind.toSorted(byPriority(now));
   const onAnyPlatform = sorted.filter((lead) => {
     if (!IN_VIEW[filters.view](lead) || !matchesDetails(lead, filters)) return false;
+    if (!IN_HANDS[filters.assignee](lead, me)) return false;
     if (filters.age !== "all" && !isWithinDays(lead, Number(filters.age), now)) return false;
     const haystack = normalizeArabic(`${lead.text} ${lead.note ?? ""}`);
     return words.every((word) => haystack.includes(word));
@@ -152,6 +169,7 @@ export function parseFilters(params: URLSearchParams): LeadFilters {
     sort: oneOf(params.get("sort"), LEAD_SORTS, DEFAULT_FILTERS.sort),
     service: oneOf(params.get("service"), SERVICE_FILTERS, DEFAULT_FILTERS.service),
     country: oneOf(params.get("country"), COUNTRY_FILTERS, DEFAULT_FILTERS.country),
+    assignee: oneOf(params.get("assignee"), ASSIGNEE_FILTERS, DEFAULT_FILTERS.assignee),
     university: params.get("university")?.slice(0, 100) || DEFAULT_FILTERS.university,
     specialty: params.get("specialty")?.slice(0, 30) || DEFAULT_FILTERS.specialty,
     q: (params.get("q") ?? "").slice(0, 100),

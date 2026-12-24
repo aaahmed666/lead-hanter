@@ -37,12 +37,29 @@ export interface Lead {
   stage_at: string | null;
   /** What the student left in the public form, with consent. */
   contact: string | null;
+  /** Who answers this student: a member's name, or OWNER. Null until someone takes the request. */
+  assignee: string | null;
+}
+
+/** `link` lets that person in, and is null while the dashboard is not shared. */
+export interface Team {
+  members: { name: string; link: string | null }[];
+}
+
+/** The person looking at the page. */
+export interface Viewer {
+  name: string;
+  /** At the machine itself, so also allowed to change settings. */
+  owner: boolean;
+  /** Someone else works on the same leads. */
+  team: boolean;
 }
 
 export type LeadKind = "request" | "mention" | "club" | "all";
 export type LeadView = "todo" | "good" | "replied" | "rejected" | "all";
 export type AgeFilter = "7" | "30" | "120" | "all";
 export type LeadSort = "best" | "newest";
+export type AssigneeFilter = "all" | "free" | "mine" | "others";
 export type CountryFilter = "all" | "sa" | "other" | "unknown";
 
 export interface LeadFilters {
@@ -54,6 +71,7 @@ export interface LeadFilters {
   sort: LeadSort;
   service: Service | "all";
   country: CountryFilter;
+  assignee: AssigneeFilter;
   /** A university name, a specialty key, or "all". */
   university: string;
   specialty: string;
@@ -99,6 +117,8 @@ export interface Report {
   platforms: ReportRow[];
   groups: ReportRow[];
   queries: ReportRow[];
+  /** What each person took. */
+  people: ReportRow[];
 }
 
 export interface QuickAdd {
@@ -124,6 +144,8 @@ export interface LeadPatch {
   status?: LeadStatus;
   feedback?: Feedback | null;
   note?: string | null;
+  /** Take the request, or let it go. */
+  claim?: boolean;
 }
 
 export const PHRASE_LISTS = [

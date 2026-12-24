@@ -11,8 +11,8 @@ COLUMNS = ("id", "platform", "text", "url", "author_hint", "published_at",
            "collected_at", "score", "intent", "status")
 DETAILS = ("service", "university", "specialty", "country")
 DB_COLUMNS = (*COLUMNS, "query", "availability", *DETAILS)
-# أعمدة أضيفت بعد أول إصدار؛ feedback و note و stage_at تكتبها لوحة التحكم
-ADDED_COLUMNS = ("query", "availability", "feedback", "note", *DETAILS, "stage_at")
+# أعمدة أضيفت بعد أول إصدار؛ feedback و note و stage_at و assignee تكتبها لوحة التحكم
+ADDED_COLUMNS = ("query", "availability", "feedback", "note", *DETAILS, "stage_at", "assignee")
 
 # notified_at يضمن عدم ضياع نتيجة إذا فشل الإرسال أو تجاوزت الحد اليومي
 SCHEMA = """

@@ -28,6 +28,7 @@ export function useSaveLead(lead: Lead): { save: SaveLead; pending: LeadPatch | 
       const undo: LeadPatch = {
         ...(patch.feedback === undefined ? {} : { feedback }),
         ...(patch.status === undefined ? {} : { status }),
+        ...(patch.claim === undefined ? {} : { claim: !patch.claim }),
       };
       await send(patch, () =>
         toast(message ?? t("leads.saved"), {

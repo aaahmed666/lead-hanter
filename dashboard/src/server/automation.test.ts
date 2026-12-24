@@ -40,11 +40,11 @@ beforeEach(() => {
   const db = new DatabaseSync(file("data/leads.db"));
   db.exec(`CREATE TABLE leads (id TEXT PRIMARY KEY, platform TEXT, text TEXT, url TEXT, published_at TEXT, collected_at TEXT,
     score INTEGER, intent TEXT, status TEXT, query TEXT, feedback TEXT, note TEXT, availability TEXT, service TEXT,
-    university TEXT, specialty TEXT, country TEXT, stage_at TEXT);
+    university TEXT, specialty TEXT, country TEXT, stage_at TEXT, assignee TEXT);
     CREATE TABLE contacts (lead_id TEXT PRIMARY KEY, contact TEXT, created_at TEXT);
     INSERT INTO contacts VALUES ('x-1', '0550000000', '2026-12-01');`);
   db.prepare(
-    `INSERT INTO leads VALUES ('x-1','x','نص','',?,?,9,'idea','new',NULL,NULL,NULL,NULL,'idea',NULL,NULL,'sa',NULL)`,
+    `INSERT INTO leads VALUES ('x-1','x','نص','',?,?,9,'idea','new',NULL,NULL,NULL,NULL,'idea',NULL,NULL,'sa',NULL,NULL)`,
   ).run(new Date().toISOString(), new Date().toISOString());
   db.close();
   vi.stubEnv("LEAD_HUNTER_DIR", dir);

@@ -2,6 +2,7 @@ import { STAGES, type Lead, type PipelinePage, type Stage, type TodayPage } from
 import { DAY_MS, REMIND_AFTER_DAYS, TODAY_MAX_AGE, TODAY_SIZE } from "./constants";
 import { IN_VIEW, isUnavailable, kindOf, stageOf } from "./leads";
 import { ageInDays, byPriority } from "./rank";
+import { isTakenByOther, OWNER } from "./team";
 
 const stageMs = (lead: Lead) => (lead.stage_at ? Date.parse(lead.stage_at) : 0);
 
@@ -9,7 +10,9 @@ const stageMs = (lead: Lead) => (lead.stage_at ? Date.parse(lead.stage_at) : 0);
 export const isDue = (lead: Lead, now: number) =>
   lead.status === "replied" && now - stageMs(lead) >= REMIND_AFTER_DAYS * DAY_MS;
 
-export function selectToday(leads: Lead[], now = Date.now()): TodayPage {
+/** What the others took is theirs to answer and to remind. */
+export function selectToday(all: Lead[], now = Date.now(), me: string = OWNER): TodayPage {
+  const leads = all.filter((lead) => !isTakenByOther(lead, me));
   const items = leads
     .filter(
       (lead) =>

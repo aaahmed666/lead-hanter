@@ -20,5 +20,6 @@ export const makeLead = (over: Partial<Lead> = {}): Lead => ({
   country: null,
   stage_at: null,
   contact: null,
+  assignee: null,
   ...over,
 });

@@ -48,5 +48,6 @@ export function buildReport(leads: Lead[], period: ReportPeriod, now = Date.now(
     platforms: count((lead) => lead.platform),
     groups: count(groupOf),
     queries: count((lead) => lead.query),
+    people: count((lead) => lead.assignee),
   };
 }

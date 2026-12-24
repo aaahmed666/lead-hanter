@@ -7,17 +7,34 @@ import { RunCommand } from "@/components/RunCommand";
 import { SearchNow } from "@/components/SearchNow";
 import { Card, cardClass } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { ErrorMessage } from "@/components/ui/states";
+import { ErrorMessage, Message } from "@/components/ui/states";
 import { adviseQuery, NEEDS_ATTENTION } from "@/lib/advice";
 import { formatNumber } from "@/lib/format";
 import { useSearchConfig } from "@/services/searchConfig";
+import { useViewer } from "@/providers/ViewerProvider";
 import { AutomationCard } from "./AutomationCard";
 import { CoverageSection } from "./CoverageSection";
 import { PhraseChips } from "./PhraseChips";
 import { QueryList } from "./QueryList";
 import { SearchSkeleton } from "./SearchSkeleton";
+import { TeamCard } from "./TeamCard";
 
+/** Only the person at the machine changes what the tool searches for, and who may enter. */
 export function SearchView() {
+  const { t } = useTranslation();
+  const { owner } = useViewer();
+  if (owner) return <SearchSettings />;
+  return (
+    <Card>
+      <Message title={t("search.title")}>
+        <p className="text-soft">{t("errors.owner_only")}</p>
+        <SearchNow />
+      </Message>
+    </Card>
+  );
+}
+
+function SearchSettings() {
   const { t, i18n } = useTranslation();
   const config = useSearchConfig();
   const attention = useMemo(
@@ -44,6 +61,7 @@ export function SearchView() {
           {t("search.attention", { count: attention, formatted: formatNumber(attention, i18n.language) })}
         </p>
       </PageHeader>
+      <TeamCard />
       <AutomationCard />
       <QueryList stats={config.data.stats} />
       <CoverageSection config={config.data} />

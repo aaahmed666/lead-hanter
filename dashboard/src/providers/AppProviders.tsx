@@ -1,14 +1,27 @@
 "use client";
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { Toaster } from "sonner";
 import { createI18n, dirOf, type Lang } from "@/i18n";
+import { RequestError } from "@/lib/api";
+
+/** The session ended, so the page is asked for again and says how to come back. */
+const onError = (error: unknown) => {
+  if (error instanceof RequestError && error.code === "signed_out") location.reload();
+};
 
 export function AppProviders({ lang, children }: { lang: Lang; children: ReactNode }) {
   const [i18n] = useState(() => createI18n(lang));
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1 } } }));
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        queryCache: new QueryCache({ onError }),
+        mutationCache: new MutationCache({ onError }),
+        defaultOptions: { queries: { retry: 1 } },
+      }),
+  );
   return (
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={client}>

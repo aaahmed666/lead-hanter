@@ -13,6 +13,8 @@ import type { Automation, SearchConfig } from "@/types";
 import { LeadCard } from "./leads/LeadCard";
 import { SearchView } from "./search/SearchView";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
+
 const fetchMock = vi.fn<typeof fetch>();
 const reply = (body: unknown, status = 200) => Promise.resolve(Response.json(body, { status }));
 const show = (ui: ReactNode) =>
@@ -131,6 +133,10 @@ const automation: Automation = {
   site_ready: false,
 };
 
+/** What the two cards at the top of the page read. */
+const forCards = (url: unknown) =>
+  url === "/api/automation" ? automation : url === "/api/team" ? { members: [] } : undefined;
+
 describe("SearchView", () => {
   const config: SearchConfig = {
     version: "v1",
@@ -153,7 +159,7 @@ describe("SearchView", () => {
     ],
   };
   it("shows a skeleton, then what needs a change", async () => {
-    fetchMock.mockImplementation((url) => reply(url === "/api/automation" ? automation : config));
+    fetchMock.mockImplementation((url) => reply(forCards(url) ?? config));
     show(<SearchView />);
     expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
     expect(await screen.findByText("Stopped by a CAPTCHA.")).toBeInTheDocument();
@@ -165,11 +171,7 @@ describe("SearchView", () => {
   it("saves a new phrase with the version it read", async () => {
     fetchMock.mockImplementation((url, init) =>
       reply(
-        url === "/api/automation"
-          ? automation
-          : init?.method
-            ? { ...config, version: "v2", exclude_keywords: ["ad"] }
-            : config,
+        forCards(url) ?? (init?.method ? { ...config, version: "v2", exclude_keywords: ["ad"] } : config),
       ),
     );
     show(<SearchView />);
@@ -181,7 +183,7 @@ describe("SearchView", () => {
     await waitFor(() => expect(screen.getByLabelText("New ad phrase")).toHaveValue(""));
   });
   it("refuses a phrase that is already there", async () => {
-    fetchMock.mockImplementation((url) => reply(url === "/api/automation" ? automation : config));
+    fetchMock.mockImplementation((url) => reply(forCards(url) ?? config));
     show(<SearchView />);
     await userEvent.type(await screen.findByLabelText("New word"), "K{Enter}");
     expect(screen.getByRole("alert")).toHaveTextContent("already in the list");
@@ -189,9 +191,7 @@ describe("SearchView", () => {
   });
   it("reads the file again after a conflict", async () => {
     fetchMock.mockImplementation((url, init) =>
-      init?.method
-        ? reply({ code: "config_changed" }, 409)
-        : reply(url === "/api/automation" ? automation : config),
+      init?.method ? reply({ code: "config_changed" }, 409) : reply(forCards(url) ?? config),
     );
     show(<SearchView />);
     await userEvent.type(await screen.findByLabelText("New ad phrase"), "ad{Enter}");

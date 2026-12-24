@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/Button";
 import { COOKIES } from "@/lib/constants";
+import { useViewer } from "@/providers/ViewerProvider";
 
 const LINKS = [
   { name: "today", icon: Sun },
@@ -24,6 +25,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
   const pathname = usePathname();
   const router = useRouter();
+  const { owner } = useViewer();
+  const links = LINKS.filter((link) => owner || link.name !== "search");
 
   const switchLanguage = () => {
     remember(COOKIES.LANG, i18n.language === "ar" ? "en" : "ar");
@@ -45,9 +48,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="text-lg font-bold">{t("app.name")}</span>
           <nav
             aria-label={t("nav.label")}
-            className="order-last grid w-full grid-cols-5 gap-1 md:order-none md:flex md:w-auto"
+            className="order-last grid w-full auto-cols-fr grid-flow-col gap-1 md:order-none md:flex md:w-auto"
           >
-            {LINKS.map(({ name, icon: Icon }) => (
+            {links.map(({ name, icon: Icon }) => (
               <Link
                 key={name}
                 href={`/${name}`}

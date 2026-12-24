@@ -133,3 +133,41 @@ test("from the student's form on the public site to the dashboard", async ({ pag
   const { items } = await inbox.json();
   expect(items.filter((item: { text: string }) => item.text.includes(details))).toEqual([]);
 });
+
+// Chromium sends any *.localhost name to this machine, and the app sees a visitor from outside.
+test("a second person works from outside with only their link", async ({ page, browser }, info) => {
+  const outside = "http://team.localhost:3011";
+  const name = `Sara ${screen(info)}`;
+  const text = `طلب للفريق ${screen(info)}`;
+  const helper = await (await browser.newContext()).newPage();
+  await helper.context().addCookies([{ name: "lh-lang", value: "en", url: outside }]);
+  await helper.goto(`${outside}/leads`);
+  await expect(helper.getByText("Open the personal link the owner sent you.")).toBeVisible();
+  expect((await helper.request.get(`${outside}/api/leads`)).status()).toBe(401);
+
+  await open(page, "/search");
+  await page.getByLabel("Name of the person").fill(name);
+  await page.getByRole("button", { name: "Add person" }).click();
+  const row = page.getByRole("listitem").filter({ hasText: name });
+  await expect(row.getByRole("button", { name: "Copy link" })).toBeVisible();
+  const { members } = await (await page.request.get("/api/team")).json();
+  const { link } = members.find((member: { name: string }) => member.name === name);
+
+  await helper.goto(link);
+  await expect(helper).toHaveURL(/\/today$/);
+  await expect(helper.getByRole("link", { name: "Search" })).toHaveCount(0);
+  await helper.goto(`${outside}/leads?q=${encodeURIComponent(text)}`);
+  await helper.getByRole("button", { name: "I will answer" }).click();
+  await expect(helper.getByText("Answering: You")).toBeVisible();
+
+  await page.goto(`/leads?q=${encodeURIComponent(text)}`);
+  await expect(page.getByText(`Answering: ${name}`)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Agreed" })).toBeDisabled();
+
+  await page.goto("/search");
+  await row.getByRole("button", { name: "Stop" }).click();
+  await row.getByRole("button", { name: "Confirm stop" }).click();
+  await expect(row).toHaveCount(0);
+  await helper.reload();
+  await expect(helper.getByText("Open the personal link the owner sent you.")).toBeVisible();
+});

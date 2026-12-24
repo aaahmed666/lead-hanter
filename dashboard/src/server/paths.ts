@@ -7,4 +7,8 @@ export const dbPath = () => path.join(toolDir(), "data", "leads.db");
 export const configPath = () => path.join(toolDir(), "config.yaml");
 export const pythonPath = () => path.join(toolDir(), ".venv", "bin", "python");
 export const settingsPath = () => path.join(toolDir(), "data", "settings.json");
+/** The people who enter from outside, each with the key in their link. */
+export const teamPath = () => path.join(toolDir(), "data", "team.json");
+/** The public address, while `pnpm share` runs. */
+export const sharePath = () => path.join(toolDir(), "data", "share.json");
 export const envPath = () => path.join(toolDir(), ".env");

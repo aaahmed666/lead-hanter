@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { createI18n, dirOf, toLang } from "@/i18n";
 import { COOKIES } from "@/lib/constants";
 import { AppProviders } from "@/providers/AppProviders";
+import { ViewerProvider } from "@/providers/ViewerProvider";
+import { viewerOf } from "@/server/team";
+import { JoinView } from "@/views/join/JoinView";
 import "./globals.css";
 
 const readLang = async () => toLang((await cookies()).get(COOKIES.LANG)?.value);
@@ -17,11 +20,18 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const lang = await readLang();
   const theme = (await cookies()).get(COOKIES.THEME)?.value === "dark" ? "dark" : "light";
+  const viewer = viewerOf(await headers());
   return (
     <html lang={lang} dir={dirOf(lang)} data-theme={theme} suppressHydrationWarning>
       <body>
         <AppProviders key={lang} lang={lang}>
-          <AppShell>{children}</AppShell>
+          {viewer ? (
+            <ViewerProvider viewer={viewer}>
+              <AppShell>{children}</AppShell>
+            </ViewerProvider>
+          ) : (
+            <JoinView />
+          )}
         </AppProviders>
       </body>
     </html>

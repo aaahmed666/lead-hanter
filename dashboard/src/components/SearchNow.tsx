@@ -6,12 +6,14 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
 import { errorKey } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
+import { useViewer } from "@/providers/ViewerProvider";
 import { useSearchRun, useStartSearch } from "@/services/searchRun";
 import type { SearchRun } from "@/types";
 
 function RunState({ run }: { run: SearchRun | undefined }) {
   const { t, i18n } = useTranslation();
-  if (run?.running) return t("searchNow.running");
+  const { owner } = useViewer();
+  if (run?.running) return t(owner ? "searchNow.running" : "searchNow.runningRemote");
   if (run?.ok === false) return t("searchNow.failed");
   if (run?.ok)
     return t("searchNow.done", { count: run.added, formatted: formatNumber(run.added, i18n.language) });

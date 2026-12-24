@@ -29,10 +29,10 @@ function seedDb() {
   const db = new DatabaseSync(path.join(dir, "data/leads.db"));
   db.exec(`CREATE TABLE leads (id TEXT PRIMARY KEY, platform TEXT, text TEXT, url TEXT, author_hint TEXT, published_at TEXT,
     collected_at TEXT, score INTEGER, intent TEXT, status TEXT, notified_at TEXT, query TEXT, feedback TEXT, note TEXT, availability TEXT,
-    service TEXT, university TEXT, specialty TEXT, country TEXT, stage_at TEXT);
+    service TEXT, university TEXT, specialty TEXT, country TEXT, stage_at TEXT, assignee TEXT);
     CREATE TABLE contacts (lead_id TEXT PRIMARY KEY, contact TEXT, created_at TEXT);
     CREATE TABLE query_runs (id INTEGER PRIMARY KEY, run_at TEXT, source TEXT, query TEXT, status TEXT, found INT, relevant INT, ads INT);
-    INSERT INTO leads VALUES ('x-1','x','نص','https://x.com','','2026-12-01','2026-12-02',5,'idea','new',NULL,'second','good',NULL,NULL,'idea',NULL,NULL,'sa',NULL);
+    INSERT INTO leads VALUES ('x-1','x','نص','https://x.com','','2026-12-01','2026-12-02',5,'idea','new',NULL,'second','good',NULL,NULL,'idea',NULL,NULL,'sa',NULL,NULL);
     INSERT INTO query_runs VALUES (1,'2026-12-01','s','second','blocked',0,0,0),(2,'2026-12-02','s','second','ok',9,3,2);`);
   db.close();
 }
@@ -93,11 +93,11 @@ describe("leads", () => {
     expect(await stage({ status: "replied" })).not.toBe(first);
     expect(await stage({ status: "reviewed" })).toBeNull();
   });
-  it("answers this machine only", async () => {
+  it("answers this machine, and refuses strangers and other pages", async () => {
     seedDb();
     expect((await patch("x-1", { note: "a" }, { origin: "https://evil.com" })).status).toBe(403);
     expect((await patch("x-1", { note: "a" }, { origin: "http://localhost:3010" })).status).toBe(200);
-    expect((await getLeads(request("/api/leads", "GET", undefined, { host: "evil.com" }))).status).toBe(403);
+    expect((await getLeads(request("/api/leads", "GET", undefined, { host: "evil.com" }))).status).toBe(401);
   });
 });
 

@@ -121,6 +121,7 @@ describe("filters in the address", () => {
       sort: "newest",
       service: "thesis",
       country: "unknown",
+      assignee: "mine",
       university: "جامعة جدة",
       specialty: "is",
       q: "تحليل",

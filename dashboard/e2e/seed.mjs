@@ -44,10 +44,11 @@ writeFileSync(
   `#!/bin/sh\n[ "$2" = "--add" ] || exit 0\nexec "${tool}.venv/bin/python" "$@"\n`,
 );
 chmodSync(`${dir}.venv/bin/python`, 0o755);
+writeFileSync(`${dir}data/share.json`, JSON.stringify({ url: "http://team.localhost:3011" }));
 const db = new DatabaseSync(`${dir}data/leads.db`);
 db.exec(`CREATE TABLE leads (id TEXT PRIMARY KEY, platform TEXT, text TEXT, url TEXT, published_at TEXT, collected_at TEXT,
   score INTEGER, intent TEXT, status TEXT, query TEXT, feedback TEXT, note TEXT, availability TEXT, service TEXT,
-  university TEXT, specialty TEXT, country TEXT, stage_at TEXT, author_hint TEXT, notified_at TEXT);
+  university TEXT, specialty TEXT, country TEXT, stage_at TEXT, assignee TEXT, author_hint TEXT, notified_at TEXT);
   CREATE TABLE contacts (lead_id TEXT PRIMARY KEY, contact TEXT NOT NULL, created_at TEXT NOT NULL);
   CREATE TABLE query_runs (id INTEGER PRIMARY KEY, run_at TEXT, source TEXT, query TEXT, status TEXT, found INT, relevant INT, ads INT);`);
 const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
@@ -67,7 +68,7 @@ const lead = (id, text, days) =>
 lead("fresh", "محتاج حد يساعدني في مشروع التخرج ضروري", 2);
 lead("old", `مشروع تخرج قديم ${"كلمةطويلةجدا".repeat(20)}`, 90);
 for (const project of ["desktop", "mobile"]) lead(`rate-${project}`, `مشروع تخرج للتقييم ${project}`, 40);
-for (let i = 0; i < 20; i++) lead(`more-${i}`, `مشروع تخرج رقم ${i}`, 100 + i);
+for (let i = 0; i < 18; i++) lead(`more-${i}`, `مشروع تخرج رقم ${i}`, 100 + i);
 lead("club", "نادي طلابي للهندسة", 5);
 db.exec("UPDATE leads SET intent = 'club', platform = 'instagram' WHERE id = 'club'");
 lead("gone", "مشروع تخرج محذوف", 3);
@@ -87,6 +88,7 @@ for (const project of ["desktop", "mobile"]) {
   lead(`due-${project}`, `طالب ينتظر التذكير ${project}`, 150);
   change(`due-${project}`, { status: "replied", stage_at: daysAgo(3), feedback: "good" });
   lead(`stage-${project}`, `طلب للمراحل ${project}`, 150);
+  lead(`team-${project}`, `طلب للفريق ${project}`, 150);
 }
 db.prepare("INSERT INTO query_runs VALUES (1, ?, 'search_engine', ?, 'ok', 0, 0, 0)").run(
   daysAgo(1),

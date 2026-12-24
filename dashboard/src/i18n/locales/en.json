@@ -48,7 +48,15 @@
     "telegram_start_missing": "Start has not arrived yet. Open the bot with the button, press Start, then confirm.",
     "telegram_not_ready": "Link the bot first.",
     "telegram_failed": "The Telegram step did not finish. Details are in logs/app.log.",
-    "alarm_failed": "The alarm did not run. Details are in logs/app.log."
+    "alarm_failed": "The alarm did not run. Details are in logs/app.log.",
+    "signed_out": "Your session ended. Open your personal link again.",
+    "too_many_tries": "Too many tries. Wait 15 minutes, then try again.",
+    "wrong_origin": "The request came from another page and was refused.",
+    "owner_only": "Only the owner can change these settings, at their own machine.",
+    "invalid_name": "Use letters and numbers, up to 30 characters.",
+    "team_full": "No more people can be added.",
+    "lead_taken": "Someone else is answering this request.",
+    "link_ended": "This link no longer works. Ask the owner for a new one."
   },
   "leads": {
     "title": "What students posted",
@@ -289,7 +297,8 @@
     "failed": "The search stopped before it finished. See logs/app.log.",
     "done_zero": "Search finished. Nothing new.",
     "done_one": "Search finished. 1 new result.",
-    "done_other": "Search finished. {{formatted}} new results."
+    "done_other": "Search finished. {{formatted}} new results.",
+    "runningRemote": "Searching on the owner's machine. This can take a few minutes. If a CAPTCHA appears, the owner solves it."
   },
   "stage": {
     "label": "Student's stage",
@@ -376,7 +385,8 @@
     },
     "empty": "Nothing in this period.",
     "manual": "Added by you",
-    "site": "Site form"
+    "site": "Site form",
+    "people": "People"
   },
   "automation": {
     "title": "Automatic search",
@@ -413,5 +423,36 @@
     "linked": "Linked. A message is waiting in Telegram",
     "test": "Send a test message",
     "testSent": "Test message sent"
+  },
+  "team": {
+    "title": "Who works with you",
+    "hint": "Each person has a link of their own that opens the dashboard on their machine, with no password. They see requests, rate them and run the search, and cannot change settings. Whoever has the link gets in, so send it to that person alone.",
+    "name": "Name of the person",
+    "add": "Add person",
+    "exists": "This name is already added.",
+    "remove": "Stop",
+    "confirmRemove": "Confirm stop",
+    "removed": "{{name}} is stopped, on every device",
+    "you": "You",
+    "owner": "The owner",
+    "take": "I will answer",
+    "taken": "This request is yours now",
+    "takenBy": "Answering: {{name}}",
+    "release": "Leave it to others",
+    "released": "Anyone can take this request now",
+    "filter": {
+      "label": "Who answers",
+      "all": "Everyone",
+      "free": "Not taken",
+      "mine": "Mine",
+      "others": "Taken by others"
+    },
+    "newLink": "Change link",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "notShared": "The dashboard is not open to them now. The link appears after you run:"
+  },
+  "join": {
+    "hint": "Open the personal link the owner sent you."
   }
 }

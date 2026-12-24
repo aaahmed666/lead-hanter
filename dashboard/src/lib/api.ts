@@ -18,6 +18,14 @@ const KNOWN_ERRORS = [
   "telegram_not_ready",
   "telegram_failed",
   "alarm_failed",
+  "signed_out",
+  "link_ended",
+  "too_many_tries",
+  "wrong_origin",
+  "owner_only",
+  "invalid_name",
+  "team_full",
+  "lead_taken",
   "network",
 ] as const;
 
