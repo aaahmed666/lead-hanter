@@ -10,6 +10,7 @@ import { makeLead } from "@/test/fixtures";
 import { PipelineView } from "./pipeline/PipelineView";
 import { ReportView } from "./report/ReportView";
 import { AutomationCard } from "./search/AutomationCard";
+import { TasksView } from "./tasks/TasksView";
 import { QuickAddForm } from "./today/QuickAddForm";
 import { TodayView } from "./today/TodayView";
 
@@ -119,10 +120,12 @@ it("automation turns on, then offers the interval", async () => {
     every_hours: 6,
     telegram_ready: false,
     youtube_ready: true,
+    telegram_reader: "running",
   };
   fetchMock.mockImplementation((_, init) => reply(init?.method ? { ...state, auto_search: true } : state));
   show(<AutomationCard />);
   expect(await screen.findByText("Not linked, follow the steps below")).toBeInTheDocument();
+  expect(screen.getByText("Running")).toBeInTheDocument();
   expect(screen.queryByLabelText("6 hours")).not.toBeInTheDocument();
   await userEvent.click(screen.getByLabelText("On"));
   expect(await screen.findByLabelText("6 hours")).toBeChecked();
@@ -130,7 +133,7 @@ it("automation turns on, then offers the interval", async () => {
 });
 
 it("links a Telegram bot: token, Start, then confirmation", async () => {
-  const base = { auto_search: false, every_hours: 6, youtube_ready: false };
+  const base = { auto_search: false, every_hours: 6, youtube_ready: false, telegram_reader: "signed_out" };
   let linked = false;
   let started = false;
   fetchMock.mockImplementation((url, init) => {
@@ -152,4 +155,20 @@ it("links a Telegram bot: token, Start, then confirmation", async () => {
   started = true;
   await userEvent.click(screen.getByRole("button", { name: "Confirm link" }));
   expect(await screen.findByRole("button", { name: "Send a test message" })).toBeInTheDocument();
+});
+
+it("tasks: ticking the last one closes the day, and the history shows what was left", async () => {
+  const task = { id: "a", kind: "content", title: "Post", steps: ["Write it"], done_at: null, done_by: null };
+  const past = { date: "2026-12-23", closed_at: null, tasks: [task] };
+  const board = { today: { date: "2026-12-24", closed_at: null, tasks: [task] }, history: [past] };
+  const at = "2026-12-24T12:00:00Z";
+  const closed = { ...board.today, closed_at: at, tasks: [{ ...task, done_at: at, done_by: "owner" }] };
+  fetchMock.mockImplementation((_, init) => reply(init?.method ? { ...board, today: closed } : board));
+  show(<TasksView />);
+  expect(await screen.findByText("Write it")).toBeInTheDocument();
+  expect(screen.getAllByText("0 of 1 done")).toHaveLength(2);
+  await userEvent.click(screen.getByRole("checkbox", { name: "Post" }));
+  expect(await screen.findByText("All tasks done, the day is closed")).toBeInTheDocument();
+  expect(sent()).toEqual([["/api/tasks", "PATCH", { id: "a", done: true }]]);
+  expect(screen.getByText("Not done:")).toBeInTheDocument();
 });

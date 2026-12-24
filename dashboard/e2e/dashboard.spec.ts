@@ -7,7 +7,7 @@ const useLanguage = (page: Page, lang: "ar" | "en", theme = "light") =>
     { name: "lh-theme", value: theme, url: "http://127.0.0.1:3011" },
   ]);
 
-for (const path of ["/today", "/leads?view=all", "/pipeline", "/report", "/search"])
+for (const path of ["/today", "/leads?view=all", "/pipeline", "/report", "/search", "/tasks"])
   for (const lang of ["ar", "en"] as const)
     for (const theme of ["light", "dark"])
       test(`${path} ${lang} ${theme}: fits, no errors, accessible`, async ({ page }) => {

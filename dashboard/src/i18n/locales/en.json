@@ -10,7 +10,8 @@
     "search": "Search",
     "today": "Today",
     "pipeline": "Follow-up",
-    "report": "Report"
+    "report": "Report",
+    "tasks": "Tasks"
   },
   "prefs": {
     "language": "العربية",
@@ -55,7 +56,10 @@
     "invalid_name": "Use letters and numbers, up to 30 characters.",
     "team_full": "No more people can be added.",
     "lead_taken": "Someone else is answering this request.",
-    "link_ended": "This link no longer works. Ask the owner for a new one."
+    "link_ended": "This link no longer works. Ask the owner for a new one.",
+    "invalid_task": "Write the task, up to 200 characters.",
+    "task_not_found": "This task is not in today's list.",
+    "tasks_full": "The list has reached its limit."
   },
   "leads": {
     "title": "What students posted",
@@ -408,7 +412,13 @@
     "hours_other": "{{formatted}} hours",
     "notLinked": "Not linked, follow the steps below",
     "alarmHint": "When the search needs a CAPTCHA, an alarm sounds, the whole screen flashes, and the Chrome window comes to the front. It goes quiet as soon as you move the mouse there.",
-    "tryAlarm": "Try the alarm"
+    "tryAlarm": "Try the alarm",
+    "reader": "Telegram group reader",
+    "readerState": {
+      "running": "Running",
+      "stopped": "Stopped, starts again within a minute",
+      "signed_out": "Needs you to sign in once from the terminal"
+    }
   },
   "telegram": {
     "title": "Link Telegram",
@@ -452,5 +462,26 @@
   },
   "join": {
     "hint": "Open the personal link the owner sent you."
+  },
+  "tasks": {
+    "title": "Today's tasks",
+    "intro": "Tick each task when it is done. The last one closes the day, and tomorrow it moves to the history.",
+    "progress": "{{done}} of {{total}} done",
+    "closed": "All tasks done, the day is closed",
+    "doneBy": "Done by {{name}}",
+    "add": "Another task",
+    "addAction": "Add",
+    "remove": "Delete: {{title}}",
+    "history": "History",
+    "historyEmpty": "Each day appears here once it ends, with what was done and what was not.",
+    "wasDone": "Done:",
+    "wasNotDone": "Not done:",
+    "kind": {
+      "requests": "Clients",
+      "replies": "Replies",
+      "content": "Content",
+      "review": "Review",
+      "custom": "Added"
+    }
   }
 }

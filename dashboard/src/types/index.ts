@@ -140,6 +140,30 @@ export interface Automation {
   /** Set in .env. The values never reach the page. */
   telegram_ready: boolean;
   youtube_ready: boolean;
+  /** Reads the student groups the user joined on Telegram. */
+  telegram_reader: "running" | "stopped" | "signed_out";
+}
+
+export type TaskKind = "requests" | "replies" | "content" | "review" | "custom";
+export interface DailyTask {
+  id: string;
+  kind: TaskKind;
+  title: string;
+  steps: string[];
+  done_at: string | null;
+  done_by: string | null;
+}
+export interface TaskDay {
+  /** yyyy-mm-dd, in Saudi time. */
+  date: string;
+  /** Set by the last task done. */
+  closed_at: string | null;
+  tasks: DailyTask[];
+}
+export interface TaskBoard {
+  today: TaskDay;
+  /** Newest first. */
+  history: TaskDay[];
 }
 
 export interface LeadPatch {

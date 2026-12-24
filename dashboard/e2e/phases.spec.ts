@@ -139,3 +139,18 @@ test("a second person works from outside with only their link", async ({ page, b
   await helper.reload();
   await expect(helper.getByText("Open the personal link the owner sent you.")).toBeVisible();
 });
+
+test("an added task is ticked, stays after a reload, and is deleted", async ({ page }, info) => {
+  const title = `task ${screen(info)}`;
+  await open(page, "/tasks");
+  await page.getByRole("button", { name: "Add" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Write the task" })).toBeVisible();
+  await page.getByLabel("Another task").fill(title);
+  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("checkbox", { name: title }).click();
+  await expect(page.getByRole("checkbox", { name: title })).toBeChecked();
+  await page.reload();
+  await expect(page.getByRole("checkbox", { name: title })).toBeChecked();
+  await page.getByRole("button", { name: `Delete: ${title}` }).click();
+  await expect(page.getByRole("checkbox", { name: title })).toHaveCount(0);
+});

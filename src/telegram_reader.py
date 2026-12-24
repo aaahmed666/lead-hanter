@@ -1,0 +1,201 @@
+"""قراءة الجروبات الجامعية التي انضم إليها المستخدم بحسابه، عبر API تيليجرام الرسمي. قراءة فقط."""
+import asyncio
+import fcntl
+import getpass
+import logging
+import os
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from dotenv import set_key
+from telethon import TelegramClient, events
+
+from .classify import university_of
+from .config import ROOT, Secrets
+from .db import LeadStore
+from .matching import contains_any
+from .models import Lead
+from .notifier import send_digest
+from .scoring import evaluate, is_club, is_excluded, is_relevant
+
+log = logging.getLogger(__name__)
+SESSION = ROOT / "data" / "telegram"  # يضيف Telethon اللاحقة .session
+LOCK = ROOT / "data" / "telegram.lock"
+PARENT_CHECK_SECONDS = 5
+SOURCE = "telegram_reader"
+
+
+class NotReady(Exception):
+    pass
+
+
+class ReadOnlyClient(TelegramClient):
+    """يرفض أي طلب غير القراءة قبل أن يغادر الجهاز: لا إرسال ولا انضمام ولا تعديل."""
+
+    async def __call__(self, request, *args, **kwargs):
+        for one in request if isinstance(request, (list, tuple)) else [request]:
+            if not type(one).__name__.startswith("Get"):
+                raise PermissionError(f"قراءة فقط: {type(one).__name__}")
+        return await super().__call__(request, *args, **kwargs)
+
+
+def is_student_group(chat, settings: dict) -> bool:
+    """بالاسم، فيدخل كل جروب جامعي ينضم إليه المستخدم لاحقًا. المحادثات الخاصة لا تُقرأ أبدًا."""
+    title = getattr(chat, "title", None)
+    is_group = bool(title) and not getattr(chat, "broadcast", False)
+    return is_group and contains_any(title, settings["group_words"])
+
+
+def message_url(chat, message_id: int) -> str:
+    """رابط الجروب الخاص يفتح لأعضائه فقط."""
+    username = getattr(chat, "username", None)
+    return f"https://t.me/{username}/{message_id}" if username else f"https://t.me/c/{chat.id}/{message_id}"
+
+
+def to_lead(chat, message, config: dict) -> Lead | None:
+    """الطلبات وحدها. باقي كلام الجروب لا يُحفظ، ولا اسم الكاتب ولا حسابه."""
+    settings, text = config["telegram_reader"], message.message or ""
+    if not text or len(text) > settings["max_chars"]:  # الرسائل الطويلة إعلانات في الغالب
+        return None
+    if (not is_relevant(text, config["keywords"] + settings["keywords"]) or is_club(text, config)
+            or is_excluded(text, config.get("exclude_keywords") or [])):
+        return None
+    url = message_url(chat, message.id)
+    lead = Lead("telegram", text, url, message.date.isoformat(timespec="seconds"), query=SOURCE)
+    lead.university = university_of(text, url, config) or university_of(chat.title, "", config)
+    evaluate(lead, config)
+    return None if lead.intent == "mention" else lead
+
+
+def deserves_alert(lead: Lead, config: dict) -> bool:
+    if lead.service == "respondents" or lead.country not in (None, "sa"):
+        return False
+    return lead.score >= config["min_score"] or contains_any(lead.text, config["telegram_reader"]["always_alert"])
+
+
+def save(lead: Lead, config: dict, secrets: Secrets, db_path: Path, csv_path: Path) -> bool:
+    store = LeadStore(db_path, csv_path)
+    try:
+        added = store.save_new([lead])
+        if added and deserves_alert(lead, config):
+            send_digest(added, secrets, store)
+        return bool(added)
+    finally:
+        store.close()
+
+
+class Reader:
+    def __init__(self, client, config: dict, secrets: Secrets, db_path: Path, csv_path: Path):
+        self.client, self.config = client, config
+        self._save_args = (config, secrets, db_path, csv_path)
+        self._saving = asyncio.Lock()
+
+    async def handle(self, chat, message) -> bool:
+        lead = to_lead(chat, message, self.config)
+        if not lead:
+            return False
+        async with self._saving:  # الإرسال يأخذ وقتًا، ولا يجب أن يوقف استقبال الرسائل
+            return await asyncio.to_thread(save, lead, *self._save_args)
+
+    async def on_message(self, event) -> None:
+        try:
+            if not event.is_group:
+                return
+            chat = await event.get_chat()
+            if is_student_group(chat, self.config["telegram_reader"]) and await self.handle(chat, event.message):
+                log.info("telegram: طلب جديد من جروب")
+        except Exception:
+            log.exception("telegram: تعذرت قراءة رسالة")
+
+    async def catch_up(self) -> None:
+        """ما كُتب والقارئ متوقف. المحفوظ من قبل لا يتكرر."""
+        settings = self.config["telegram_reader"]
+        since = datetime.now(timezone.utc) - timedelta(hours=settings["catch_up_hours"])
+        groups = added = 0
+        async for dialog in self.client.iter_dialogs():
+            if not is_student_group(dialog.entity, settings):
+                continue
+            groups += 1
+            async for message in self.client.iter_messages(dialog.entity, limit=settings["catch_up_messages"]):
+                if message.date < since:
+                    break
+                added += await self.handle(dialog.entity, message)
+        log.info("telegram: يقرأ %d جروب، و%d طلب جديد من آخر %d ساعة", groups, added, settings["catch_up_hours"])
+
+
+async def _stop_with_parent(client) -> None:
+    """اللوحة هي من يشغّل القارئ؛ إذا توقفت يتوقف معها."""
+    parent = os.getppid()
+    while os.getppid() == parent:
+        await asyncio.sleep(PARENT_CHECK_SECONDS)
+    await client.disconnect()
+
+
+def _credentials(secrets: Secrets) -> tuple[int, str]:
+    if not secrets.telegram_api_id.isdigit() or not secrets.telegram_api_hash:
+        raise NotReady("سجّل دخول تيليجرام أولًا: python main.py --telegram-login")
+    return int(secrets.telegram_api_id), secrets.telegram_api_hash
+
+
+async def _listen(config: dict, secrets: Secrets, db_path: Path, csv_path: Path) -> None:
+    client = ReadOnlyClient(str(SESSION), *_credentials(secrets))
+    await client.connect()
+    try:
+        if not await client.is_user_authorized():
+            raise NotReady("انتهى دخول تيليجرام. أعد: python main.py --telegram-login")
+        reader = Reader(client, config, secrets, db_path, csv_path)
+        client.add_event_handler(reader.on_message, events.NewMessage(incoming=True))
+        watcher = asyncio.create_task(_stop_with_parent(client))
+        await reader.catch_up()
+        await client.run_until_disconnected()
+        watcher.cancel()
+    finally:
+        await client.disconnect()
+
+
+def listen(config: dict, secrets: Secrets, db_path: Path, csv_path: Path) -> int:
+    LOCK.parent.mkdir(exist_ok=True)
+    with LOCK.open("w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            log.warning("telegram: القارئ يعمل بالفعل")
+            return 0
+        try:
+            asyncio.run(_listen(config, secrets, db_path, csv_path))
+            return 0
+        except NotReady as exc:
+            log.error("%s", exc)
+            return 2
+
+
+async def _login(api_id: int, api_hash: str) -> str:
+    client = TelegramClient(str(SESSION), api_id, api_hash)
+    # كلمة سر التحقق بخطوتين لا تظهر أثناء الكتابة ولا تُحفظ
+    await client.start(phone=lambda: input("رقمك بالصيغة الدولية (+20...): ").strip(),
+                       code_callback=lambda: input("الكود الذي وصلك في تيليجرام: ").strip(),
+                       password=lambda: getpass.getpass("كلمة سر التحقق بخطوتين: "))
+    try:
+        return (await client.get_me()).first_name or ""
+    finally:
+        await client.disconnect()
+
+
+def login(secrets: Secrets, env_path: Path = ROOT / ".env") -> int:
+    """يعمل في الطرفية فقط، والمستخدم هو من يكتب كل شيء."""
+    api_id, api_hash = secrets.telegram_api_id, secrets.telegram_api_hash
+    if not api_id or not api_hash:
+        print("افتح https://my.telegram.org ثم API development tools، وانسخ القيمتين هنا.")
+        api_id, api_hash = input("api_id: ").strip(), getpass.getpass("api_hash (لن يظهر): ").strip()
+        if not api_id.isdigit() or not api_hash:
+            print("القيمتان غير صحيحتين. أعد المحاولة.")
+            return 2
+        env_path.touch(mode=0o600, exist_ok=True)
+        env_path.chmod(0o600)
+        set_key(env_path, "TELEGRAM_API_ID", api_id, quote_mode="never")
+        set_key(env_path, "TELEGRAM_API_HASH", api_hash, quote_mode="never")
+    SESSION.parent.mkdir(exist_ok=True)
+    os.umask(0o077)  # ملف الجلسة يفتح الحساب، فلا يقرؤه غير صاحب الجهاز
+    name = asyncio.run(_login(int(api_id), api_hash))
+    print(f"تم الدخول باسم {name}. القارئ سيبدأ وحده من اللوحة خلال دقيقة.")
+    return 0

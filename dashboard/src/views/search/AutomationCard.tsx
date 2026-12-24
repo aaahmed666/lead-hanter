@@ -42,6 +42,10 @@ function ConnectedServices({ automation }: { automation: Automation }) {
             </dd>
           </div>
         ))}
+        <dt className="font-medium">{t("automation.reader")}</dt>
+        <dd className={automation.telegram_reader === "running" ? "text-good" : "text-soft"}>
+          {t(`automation.readerState.${automation.telegram_reader}`)}
+        </dd>
       </dl>
       <TelegramSetup ready={automation.telegram_ready} />
     </div>

@@ -12,7 +12,7 @@ from src.db import LeadStore
 from src.models import Lead, QueryRun
 from src.notifier import build_messages, send_digest
 from src.quick_add import MANUAL, SITE, AddError, add
-from src import alarm, telegram_setup
+from src import alarm, telegram_reader, telegram_setup
 from src.scoring import evaluate, is_club, is_excluded, is_relevant
 
 log = logging.getLogger("lead-hunter")
@@ -31,6 +31,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         help="إضافة طلب واحد من JSON على stdin، وطباعة النتيجة JSON")
     parser.add_argument("--telegram", action="store_true",
                         help="ربط بوت Telegram؛ تستخدمه لوحة التحكم (JSON على stdin)")
+    parser.add_argument("--telegram-login", action="store_true",
+                        help="دخول حساب تيليجرام مرة واحدة، لقراءة الجروبات")
+    parser.add_argument("--listen", action="store_true",
+                        help="قراءة جروبات تيليجرام الجامعية لحظة بلحظة")
     parser.add_argument("--alarm", action="store_true", help="تجربة منبّه CAPTCHA لخمس ثوان")
     parser.add_argument("--reclassify", action="store_true",
                         help="إعادة تصنيف المحفوظ بقواعد config.yaml الحالية، دون بحث")
@@ -176,6 +180,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.telegram:
             print(json.dumps(telegram_setup.run(json.loads(sys.stdin.read()), load_secrets())))
             return 0
+        if args.telegram_login:
+            return telegram_reader.login(load_secrets())
+        if args.listen:
+            return telegram_reader.listen(config, load_secrets(), DB_PATH, CSV_PATH)
         if args.alarm:
             print(json.dumps(alarm.try_alarm()))
             return 0

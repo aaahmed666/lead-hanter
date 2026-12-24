@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartColumn, Inbox, Languages, ListTodo, Search, Sun, SunMoon } from "lucide-react";
+import { ChartColumn, Inbox, Languages, ListChecks, ListTodo, Search, Sun, SunMoon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
@@ -11,6 +11,7 @@ import { useViewer } from "@/providers/ViewerProvider";
 
 const LINKS = [
   { name: "today", icon: Sun },
+  { name: "tasks", icon: ListChecks },
   { name: "leads", icon: Inbox },
   { name: "pipeline", icon: ListTodo },
   { name: "report", icon: ChartColumn },

@@ -5,6 +5,7 @@ import { SEARCH_EVERY_HOURS } from "@/lib/constants";
 import type { Automation } from "@/types";
 import { ApiError } from "./http";
 import { envPath, settingsPath } from "./paths";
+import { readerState } from "./telegramReader";
 
 interface Settings {
   auto_search: boolean;
@@ -41,6 +42,7 @@ export function readAutomation(): Automation {
     every_hours,
     telegram_ready: Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID),
     youtube_ready: Boolean(env.YOUTUBE_API_KEY),
+    telegram_reader: readerState(),
   };
 }
 

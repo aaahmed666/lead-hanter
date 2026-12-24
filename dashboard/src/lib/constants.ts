@@ -1,9 +1,18 @@
 export const PAGE_SIZE = 10;
 export const DEBOUNCE_MS = { SEARCH: 300 } as const;
 export const UI_DELAYS = { UNDO_TOAST: 8000 } as const;
-export const LIMITS = { PHRASE: 200, PHRASES: 200, NOTE: 1000, POST: 4000, URL: 1000 } as const;
+export const LIMITS = {
+  PHRASE: 200,
+  PHRASES: 200,
+  NOTE: 1000,
+  POST: 4000,
+  URL: 1000,
+  TASK: 200,
+  TASKS: 50,
+} as const;
 export const COOKIES = { LANG: "lh-lang", THEME: "lh-theme" } as const;
 export const DAY_MS = 86_400_000;
+export const TASK_HISTORY_DAYS = 60;
 export const TODAY_SIZE = 10;
 /** Days a post stays in "answer today", and days without an answer before a reminder. */
 export const TODAY_MAX_AGE = 30;

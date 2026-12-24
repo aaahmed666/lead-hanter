@@ -25,6 +25,9 @@ const KNOWN_ERRORS = [
   "invalid_name",
   "team_full",
   "lead_taken",
+  "invalid_task",
+  "task_not_found",
+  "tasks_full",
   "network",
 ] as const;
 

@@ -20,6 +20,8 @@ class Secrets:
     youtube_api_key: str = ""
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
+    telegram_api_id: str = ""
+    telegram_api_hash: str = ""
 
 
 def load_config(path: Path = ROOT / "config.yaml") -> dict:
@@ -41,4 +43,6 @@ def load_secrets() -> Secrets:
         youtube_api_key=os.getenv("YOUTUBE_API_KEY", "").strip(),
         telegram_bot_token=os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),
         telegram_chat_id=os.getenv("TELEGRAM_CHAT_ID", "").strip(),
+        telegram_api_id=os.getenv("TELEGRAM_API_ID", "").strip(),
+        telegram_api_hash=os.getenv("TELEGRAM_API_HASH", "").strip(),
     )

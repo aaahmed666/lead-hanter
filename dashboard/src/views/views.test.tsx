@@ -129,6 +129,7 @@ const automation: Automation = {
   auto_search: false,
   every_hours: 6,
   telegram_ready: false,
+  telegram_reader: "signed_out",
   youtube_ready: true,
 };
 
