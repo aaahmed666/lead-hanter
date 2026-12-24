@@ -23,6 +23,7 @@ Audience: students in Saudi Arabia only. Write in Saudi dialect. No landing page
 - `<html dir="rtl">` breaks the render: put `direction: rtl` on text elements.
 - Look at snapshots of every scene for overlapping text before the render.
 - VS Code's player does not play AAC sound. For a preview there: `ffmpeg -i in.mp4 -c:v copy -c:a libmp3lame -b:a 192k in-vscode.mp4`. Publish the original AAC file.
+- For anime or cartoon videos use the `anime-video` skill, and for a speaking photo `talking-photo`. Never draw characters in code: the user rejected it.
 
 ## Voice
 - The local model took 6 to 22 minutes a sentence and sounded harsh and flat. Do not go back to it.
