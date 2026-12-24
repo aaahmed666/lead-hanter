@@ -7,10 +7,13 @@ export type Stage = (typeof STAGES)[number];
 export const STATUSES = ["new", "reviewed", ...STAGES, "ignored"] as const;
 export type LeadStatus = (typeof STATUSES)[number];
 
-export const SERVICES = ["project", "survey", "thesis", "idea"] as const;
+export const SERVICES = ["project", "survey", "respondents", "thesis", "idea"] as const;
 export type Service = (typeof SERVICES)[number];
 
 export type Intent = "idea" | "data" | "writing" | "general" | "club" | "mention";
+
+/** `other` is a country the text shows but the tool does not name. */
+export type Country = "sa" | "eg" | "ly" | "other";
 
 export interface Lead {
   id: string;
@@ -32,7 +35,7 @@ export interface Lead {
   university: string | null;
   /** A key of `specialties` in config.yaml. */
   specialty: string | null;
-  country: "sa" | "other" | null;
+  country: Country | null;
   /** When the lead reached its current stage, or was last reminded. */
   stage_at: string | null;
   /** What the student left in the public form, with consent. */
@@ -60,7 +63,7 @@ export type LeadView = "todo" | "good" | "replied" | "rejected" | "all";
 export type AgeFilter = "7" | "30" | "120" | "all";
 export type LeadSort = "best" | "newest";
 export type AssigneeFilter = "all" | "free" | "mine" | "others";
-export type CountryFilter = "all" | "sa" | "other" | "unknown";
+export type CountryFilter = "all" | Country | "unknown";
 
 export interface LeadFilters {
   kind: LeadKind;
@@ -137,7 +140,6 @@ export interface Automation {
   /** Set in .env. The values never reach the page. */
   telegram_ready: boolean;
   youtube_ready: boolean;
-  site_ready: boolean;
 }
 
 export interface LeadPatch {

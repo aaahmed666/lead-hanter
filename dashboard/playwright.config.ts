@@ -6,9 +6,6 @@ const baseURL = `http://127.0.0.1:${port}`;
 const desktop = { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } };
 const mobile = { ...devices["Pixel 7"], viewport: { width: 390, height: 844 } };
 
-/** The public site next door, built too, so a student's form is followed all the way to this dashboard. */
-const site = "http://127.0.0.1:3021";
-
 /** Runs the built app on a throwaway copy of the data (e2e/.data), never on the real leads or config.yaml. */
 export default defineConfig({
   testDir: "./e2e",
@@ -28,17 +25,6 @@ export default defineConfig({
       command: `node e2e/seed.mjs && pnpm exec next start -H 127.0.0.1 -p ${port}`,
       env: { LEAD_HUNTER_DIR: "e2e/.data" },
       url: baseURL,
-      reuseExistingServer: false,
-      timeout: 60_000,
-    },
-    {
-      command: "pnpm exec next start -H 127.0.0.1 -p 3021",
-      cwd: "../site",
-      env: {
-        SITE_DB: "../dashboard/e2e/.data/site-requests.db",
-        SITE_TOKEN: "e2e-only-token-e2e-only-token-e2e",
-      },
-      url: site,
       reuseExistingServer: false,
       timeout: 60_000,
     },

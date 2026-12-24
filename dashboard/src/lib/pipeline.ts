@@ -1,6 +1,6 @@
 import { STAGES, type Lead, type PipelinePage, type Stage, type TodayPage } from "@/types";
 import { DAY_MS, REMIND_AFTER_DAYS, TODAY_MAX_AGE, TODAY_SIZE } from "./constants";
-import { IN_VIEW, isUnavailable, kindOf, stageOf } from "./leads";
+import { IN_VIEW, isAbroad, isUnavailable, kindOf, stageOf } from "./leads";
 import { ageInDays, byPriority } from "./rank";
 import { isTakenByOther, OWNER } from "./team";
 
@@ -18,7 +18,7 @@ export function selectToday(all: Lead[], now = Date.now(), me: string = OWNER): 
       (lead) =>
         kindOf(lead) === "request" &&
         IN_VIEW.todo(lead) &&
-        lead.country !== "other" &&
+        !isAbroad(lead) &&
         ageInDays(lead, now) <= TODAY_MAX_AGE,
     )
     .toSorted(byPriority(now))

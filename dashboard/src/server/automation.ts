@@ -41,7 +41,6 @@ export function readAutomation(): Automation {
     every_hours,
     telegram_ready: Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID),
     youtube_ready: Boolean(env.YOUTUBE_API_KEY),
-    site_ready: Boolean(env.SITE_URL && env.SITE_TOKEN),
   };
 }
 

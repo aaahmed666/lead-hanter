@@ -36,7 +36,7 @@ export const PLATFORMS = [
 export const AGE_FILTERS: AgeFilter[] = ["7", "30", "120", "all"];
 export const LEAD_SORTS: LeadSort[] = ["best", "newest"];
 export const SERVICE_FILTERS: (Service | "all")[] = ["all", ...SERVICES];
-export const COUNTRY_FILTERS: CountryFilter[] = ["all", "sa", "unknown", "other"];
+export const COUNTRY_FILTERS: CountryFilter[] = ["all", "sa", "eg", "ly", "other", "unknown"];
 export const ASSIGNEE_FILTERS: AssigneeFilter[] = ["all", "free", "mine", "others"];
 export const DEFAULT_FILTERS: LeadFilters = {
   kind: "request",
@@ -56,6 +56,9 @@ export const DEFAULT_FILTERS: LeadFilters = {
 /** The post date, or the day it was found when the platform gives no date. */
 export const leadDate = (lead: Pick<Lead, "published_at" | "collected_at">) =>
   lead.published_at ?? lead.collected_at;
+
+/** The text shows a country, and it is not Saudi Arabia. */
+export const isAbroad = (lead: Lead) => lead.country !== null && lead.country !== "sa";
 
 export const isUnavailable = (lead: Lead) => lead.availability === "gone" || lead.availability === "private";
 

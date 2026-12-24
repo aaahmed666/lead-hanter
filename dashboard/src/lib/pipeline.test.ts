@@ -108,3 +108,10 @@ describe("who answers", () => {
     ]);
   });
 });
+
+it("keeps a student from another country out of today, whichever country it is", () => {
+  const leads = (["sa", "eg", "ly", "other", null] as const).map((country) =>
+    makeLead({ id: country ?? "unknown", country, published_at: ago(1) }),
+  );
+  expect(ids(selectToday(leads, NOW).items).toSorted()).toEqual(["sa", "unknown"]);
+});

@@ -119,7 +119,6 @@ it("automation turns on, then offers the interval", async () => {
     every_hours: 6,
     telegram_ready: false,
     youtube_ready: true,
-    site_ready: false,
   };
   fetchMock.mockImplementation((_, init) => reply(init?.method ? { ...state, auto_search: true } : state));
   show(<AutomationCard />);
@@ -131,7 +130,7 @@ it("automation turns on, then offers the interval", async () => {
 });
 
 it("links a Telegram bot: token, Start, then confirmation", async () => {
-  const base = { auto_search: false, every_hours: 6, youtube_ready: false, site_ready: false };
+  const base = { auto_search: false, every_hours: 6, youtube_ready: false };
   let linked = false;
   let started = false;
   fetchMock.mockImplementation((url, init) => {

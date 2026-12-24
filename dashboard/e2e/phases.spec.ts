@@ -2,7 +2,6 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 
 /** The seed has one lead of its own for each screen size. */
 const screen = (info: TestInfo) => info.project.name.replace("flows-", "");
-const SITE = "http://127.0.0.1:3021";
 const open = async (page: Page, path: string) => {
   await page.context().addCookies([{ name: "lh-lang", value: "en", url: "http://127.0.0.1:3011" }]);
   await page.goto(path);
@@ -99,39 +98,6 @@ test("a token that is not one is refused before anything is sent", async ({ page
   await page.getByRole("button", { name: "Save token" }).click();
   await expect(page.getByText(/The token is not correct/)).toBeVisible();
   await expect(page.getByLabel("Bot token")).toBeFocused();
-});
-
-test("from the student's form on the public site to the dashboard", async ({ page, browser }, info) => {
-  const details = `أحتاج خطة لمشروع نظام مخزون ${screen(info)}`;
-  const student = await browser.newPage();
-  await student.goto(`${SITE}/request?service=project&specialty=is`);
-  await student.getByLabel("الجامعة").fill("جامعة جدة");
-  await student.getByText("أقل من شهر", { exact: true }).click();
-  await student.getByLabel("ما المطلوب، وأين وصلت؟").fill(details);
-  await student.getByLabel("كيف نرد عليك؟").fill("0550000000");
-  await student.getByLabel(/أوافق على حفظ/).check();
-  await student.getByRole("button", { name: "أرسل الطلب" }).click();
-  await expect(student.getByRole("heading", { name: "وصل الطلب" })).toBeVisible();
-  await student.close();
-
-  await open(page, "/search");
-  await page.getByRole("button", { name: "Fetch site requests" }).click();
-  await expect(page.getByText(/from the site\./)).toBeVisible({ timeout: 20_000 });
-  await page.goto("/today");
-  const card = page.locator("article", { hasText: details });
-  await expect(card.getByText("Sent through the site form")).toBeVisible();
-  await expect(card.getByText("جامعة جدة", { exact: true })).toBeVisible();
-  await expect(card.getByText("0550000000")).toBeVisible();
-
-  await card.getByRole("button", { name: "Delete" }).click();
-  await card.getByRole("button", { name: "Confirm delete" }).click();
-  await expect(card.getByText("0550000000")).toHaveCount(0);
-  await expect(card).toBeVisible();
-  const inbox = await page.request.get(`${SITE}/api/inbox`, {
-    headers: { Authorization: "Bearer e2e-only-token-e2e-only-token-e2e" },
-  });
-  const { items } = await inbox.json();
-  expect(items.filter((item: { text: string }) => item.text.includes(details))).toEqual([]);
 });
 
 // Chromium sends any *.localhost name to this machine, and the app sees a visitor from outside.

@@ -11,7 +11,6 @@ const KNOWN_ERRORS = [
   "text_needed",
   "post_unavailable",
   "add_failed",
-  "site_unreachable",
   "telegram_token_invalid",
   "telegram_unreachable",
   "telegram_start_missing",

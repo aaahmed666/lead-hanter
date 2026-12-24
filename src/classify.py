@@ -24,7 +24,7 @@ def wants_respondents(text: str, config: dict) -> bool:
 def service_of(text: str, intent: str, config: dict) -> str:
     rules = config["services"]
     if wants_respondents(text, config):
-        return "survey"
+        return "respondents"
     if contains_any(text, rules["thesis"]):
         return "thesis"
     if contains_any(text, rules["survey"]) or contains_any(text, rules["analysis"]):
@@ -46,13 +46,11 @@ def specialty_of(text: str, config: dict) -> str | None:
 
 
 def country_of(text: str, university: str | None, config: dict) -> str | None:
-    """sa أو other، و None إذا لم يظهر في النص ما يدل على البلد."""
-    words = config.get("countries") or {}
+    """مفتاح من countries في config.yaml، و None إذا لم يظهر في النص ما يدل على البلد."""
     if university:
         return "sa"
-    if contains_any(text, words.get("other") or []):
-        return "other"
-    return "sa" if contains_any(text, words.get("sa") or []) else None
+    countries = config.get("countries") or {}
+    return next((country for country, words in countries.items() if contains_any(text, words)), None)
 
 
 def add_details(lead: Lead, config: dict) -> None:

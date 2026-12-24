@@ -11,7 +11,6 @@ import { PATCH } from "@/app/api/leads/[id]/route";
 import { GET as getLeads } from "@/app/api/leads/route";
 import { PUT as putConfig } from "@/app/api/search-config/route";
 import { POST as join } from "@/app/api/session/route";
-import { POST as pullSite } from "@/app/api/site-requests/route";
 import { DELETE as removeMember, GET as getTeam, POST as addMember } from "@/app/api/team/route";
 import { POST as telegram } from "@/app/api/telegram/route";
 import { GET as getToday } from "@/app/api/today/route";
@@ -122,7 +121,6 @@ describe("someone from outside", () => {
       await putConfig(ask("PUT", {})),
       await telegram(ask("POST", {})),
       await playAlarm(ask("POST", {})),
-      await pullSite(ask("POST", {})),
       await deleteContact(ask("DELETE", {}), params),
       await getTeam(ask("GET")),
       await addMember(ask("POST", { name: "x" })),

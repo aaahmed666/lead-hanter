@@ -5,7 +5,7 @@ browser -> src/app/(leads|search|today|pipeline|report)/page.tsx -> src/views ->
 /api/*  -> src/server -> ../data/leads.db (node:sqlite) and ../config.yaml (yaml, comments kept)
 python main.py -> writes leads, contacts and query_runs, reads config.yaml and feedback
 src/server/python.ts -> python main.py --add | --telegram | --alarm (JSON in, JSON out)
-src/instrumentation.ts -> server/scheduler.ts, once a minute: starts a due search; every ten minutes: collects requests from ../site
+src/instrumentation.ts -> server/scheduler.ts, once a minute: starts a due search
 ```
 
 | Folder              | Job                                                                                 |
@@ -32,11 +32,10 @@ src/instrumentation.ts -> server/scheduler.ts, once a minute: starts a due searc
 | `GET`, `PUT /api/automation`                     | `auto_search`, `every_hours`                   | the settings, and which services are ready. Never a key                    | 422 `invalid_body`                                                                    |
 | `POST /api/telegram`                             | `step`: `token`, `start` or `test`             | `bot`, `code`. Never the token                                             | `telegram_*`                                                                          |
 | `POST /api/alarm`                                | none                                           | plays the CAPTCHA alarm for five seconds                                   | `alarm_failed`                                                                        |
-| `POST /api/site-requests`                        | none                                           | `added`                                                                    | 502 `site_unreachable`                                                                |
 | `GET`, `POST`, `DELETE /api/team`                | `name`                                         | the members with their links; `POST` adds one or changes the link          | 422 `invalid_name`, `team_full`                                                       |
 | `POST /api/session`                              | `key`, from a personal link                    | sets the session cookie                                                    | 401 `link_ended`, 429 `too_many_tries`                                                |
 
-Every route also answers 401 `signed_out` to someone from outside without a session, and 403 `wrong_origin` to another site's page. `PUT` on settings and phrases, `/api/telegram`, `/api/alarm`, `/api/site-requests`, `/api/team` and deleting a contact answer 403 `owner_only` to a member. `PATCH /api/leads/:id` also takes `claim`, and answers 409 `lead_taken` when someone else has the student.
+Every route also answers 401 `signed_out` to someone from outside without a session, and 403 `wrong_origin` to another site's page. `PUT` on settings and phrases, `/api/telegram`, `/api/alarm`, `/api/team` and deleting a contact answer 403 `owner_only` to a member. `PATCH /api/leads/:id` also takes `claim`, and answers 409 `lead_taken` when someone else has the student.
 
 ## Choices
 
@@ -47,8 +46,7 @@ Every route also answers 401 `signed_out` to someone from outside without a sess
 - A post with no known date never counts as recent.
 - `version` is a hash of `config.yaml`. A save against an older file is refused, so an edit made by hand is not lost.
 - The scheduler lives in the server process: no search runs while the server or the machine is off. The time of the last one is in `../data/settings.json`, so a restart does not repeat it.
-- A request from the public site is saved here first, then deleted there: a failure repeats it (Python drops the copy) and never loses it. `SITE_URL` must be https, or this machine.
-- A contact exists only when a student wrote it in the site's form with consent. It is kept in its own table and can be deleted alone. Contacts are never collected from posts.
+- A contact exists only when a student gave it with consent. It is kept in its own table and can be deleted alone. Contacts are never collected from posts.
 - The CAPTCHA alarm (`../src/alarm.py`) only calls the user. The user solves the CAPTCHA.
 - The owner is whoever opens the dashboard at this machine: a local host name, without the headers Cloudflare adds. Everyone else needs a personal link.
 - `pnpm share` opens a free Cloudflare tunnel and writes its address to `../data/share.json` while it runs. A link is that address, then `#` and the member's key: browsers send no part after `#`, so the key is in no log. It is traded for a cookie of 14 days, signed with the same key, so changing the link or removing the person ends every session of theirs.

@@ -136,7 +136,7 @@ class LeadStore:
         cutoff = (datetime.now(timezone.utc) - timedelta(days=max_age_days)).isoformat(timespec="seconds")
         rows = self.conn.execute(
             """SELECT * FROM leads
-               WHERE notified_at IS NULL AND status = 'new' AND intent <> 'mention' AND score >= ? AND collected_at >= ?
+               WHERE notified_at IS NULL AND status = 'new' AND intent <> 'mention' AND score >= ? AND (country IS NULL OR country = 'sa') AND collected_at >= ?
                      AND COALESCE(availability, 'ok') = 'ok'
                      AND COALESCE(feedback, 'good') = 'good'
                ORDER BY score DESC, collected_at DESC LIMIT ?""",

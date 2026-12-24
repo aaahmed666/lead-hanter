@@ -7,17 +7,6 @@ import { pythonPath, toolDir } from "./paths";
 const TIMEOUT_MS = 40_000;
 const ADD_REFUSALS = ["bad_link", "text_needed", "post_unavailable"];
 
-export interface SiteRequest {
-  source: "site";
-  id: string;
-  text: string;
-  contact: string;
-  created_at: string;
-  service?: string;
-  university?: string;
-  specialty?: string;
-}
-
 type Answer = Record<string, unknown>;
 
 /** Runs `main.py <flag>` with JSON on stdin, so nothing from a request reaches the command line. */
@@ -58,7 +47,7 @@ function parse(output: string): Answer | null {
 
 /** Python alone classifies, redacts and saves. */
 export async function addThroughPython(
-  request: QuickAdd | SiteRequest,
+  request: QuickAdd,
 ): Promise<{ result: "added" | "exists"; id: string }> {
   const { result, id } = await askPython("--add", request, ADD_REFUSALS, "add_failed");
   if (typeof id !== "string" || (result !== "added" && result !== "exists"))

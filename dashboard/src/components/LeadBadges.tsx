@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { isAbroad } from "@/lib/leads";
 import type { Lead } from "@/types";
 
 export const badgeClass = "rounded-full px-2.5 py-0.5 text-xs font-semibold";
@@ -9,7 +10,7 @@ export function LeadBadges({ lead }: { lead: Lead }) {
   const details = [
     lead.university,
     lead.specialty && t(`specialty.${lead.specialty}`, { defaultValue: lead.specialty }),
-    lead.country === "other" && t("leads.country.other"),
+    isAbroad(lead) && t(`leads.country.${lead.country}`),
   ].filter(Boolean);
   return (
     <>

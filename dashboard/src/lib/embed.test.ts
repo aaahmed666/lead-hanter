@@ -76,6 +76,7 @@ it("drafts follow the service first, and speak about a known specialty", () => {
     draftsFor({ intent: "general", service: "project", specialty: null, ...over }, "message")[0];
   expect(first({ service: "thesis" })).toContain("الماجستير");
   expect(first({ service: "survey", specialty: "is" })).toContain("SPSS");
+  expect(first({ service: "respondents", specialty: "is" })).toContain("كم ردًا بقي");
   expect(first({ specialty: "is" })).toContain("نظم المعلومات");
   expect(first({ specialty: "unknown" })).toBe(first({}));
 });

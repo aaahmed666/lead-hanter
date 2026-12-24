@@ -130,7 +130,6 @@ const automation: Automation = {
   every_hours: 6,
   telegram_ready: false,
   youtube_ready: true,
-  site_ready: false,
 };
 
 /** What the two cards at the top of the page read. */

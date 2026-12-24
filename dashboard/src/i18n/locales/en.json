@@ -42,7 +42,6 @@
     "text_needed": "Paste the text of the post. Only X posts can be read from their link.",
     "post_unavailable": "The post was deleted or its account is private.",
     "add_failed": "The request was not saved. Try again; details are in logs/app.log.",
-    "site_unreachable": "The public site did not answer. Check SITE_URL and SITE_TOKEN in the .env file.",
     "telegram_token_invalid": "The token is not correct. Copy all of it from BotFather.",
     "telegram_unreachable": "Telegram did not answer. Try again shortly.",
     "telegram_start_missing": "Start has not arrived yet. Open the bot with the button, press Start, then confirm.",
@@ -161,7 +160,9 @@
     "country": {
       "all": "All",
       "sa": "Saudi Arabia",
-      "other": "Outside Saudi Arabia",
+      "eg": "Egypt",
+      "ly": "Libya",
+      "other": "Another country",
       "unknown": "Unclear"
     },
     "source": {
@@ -312,7 +313,8 @@
     "label": "Needs",
     "all": "All",
     "project": "Project",
-    "survey": "Survey and analysis",
+    "survey": "Analysis and survey",
+    "respondents": "Needs respondents",
     "thesis": "Master's and PhD",
     "idea": "Project idea"
   },
@@ -401,11 +403,6 @@
     "missing": "Add {{keys}} to the .env file",
     "telegram": "Telegram alert for strong requests",
     "youtube": "YouTube comments",
-    "site": "Requests from the public site",
-    "pull": "Fetch site requests",
-    "pulled_zero": "No new requests from the site.",
-    "pulled_one": "One new request arrived from the site.",
-    "pulled_other": "{{formatted}} new requests arrived from the site.",
     "hours_one": "hour",
     "hours_other": "{{formatted}} hours",
     "notLinked": "Not linked, follow the steps below",

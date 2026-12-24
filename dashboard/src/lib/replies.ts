@@ -11,6 +11,7 @@ type Topical = Pick<Lead, "intent" | "service" | "specialty">;
 function topicOf({ intent, service }: Topical): DraftTopic {
   if (intent === "club") return "club";
   if (service === "thesis") return "thesis";
+  if (service === "respondents") return "respondents";
   if (service === "survey") return "data";
   if (service === "idea" || intent === "idea") return "idea";
   return intent === "writing" ? "writing" : "general";
@@ -19,7 +20,10 @@ function topicOf({ intent, service }: Topical): DraftTopic {
 /** Drafts for the kind of help asked for. A known specialty adds one that speaks about it, shown first. */
 export function draftsFor(lead: Topical, kind: ReplyKind): string[] {
   const topic = topicOf(lead);
-  const tip = topic === "club" || topic === "data" ? undefined : SPECIALTY_TIPS[lead.specialty ?? ""];
+  const tip =
+    topic === "club" || topic === "data" || topic === "respondents"
+      ? undefined
+      : SPECIALTY_TIPS[lead.specialty ?? ""];
   return tip ? [OPENERS[kind](tip), ...DRAFTS[topic][kind]] : DRAFTS[topic][kind];
 }
 

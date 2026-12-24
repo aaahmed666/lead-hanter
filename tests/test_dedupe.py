@@ -82,3 +82,18 @@ def test_rejected_leads_are_not_sent(store):
     store.conn.execute("UPDATE leads SET feedback = 'ad' WHERE text = 'ا'")
     store.conn.execute("UPDATE leads SET feedback = 'good' WHERE text = 'ب'")
     assert {x.text for x in store.pending(3, 10, 30)} == {"ب", "ج"}
+
+
+def test_only_saudi_or_unknown_country_is_notified(tmp_path):
+    from src.db import LeadStore
+    from src.models import Lead
+
+    store = LeadStore(tmp_path / "leads.db", tmp_path / "leads.csv")
+    leads = []
+    for country in ("sa", None, "eg", "ly", "other"):
+        lead = Lead(platform="x", text=f"طلب {country}", url=f"https://x.com/a/status/{country}")
+        lead.score, lead.country = 8, country
+        leads.append(lead)
+    store.save_new(leads)
+    assert {lead.country for lead in store.pending(3, 10, 30)} == {"sa", None}
+    store.close()

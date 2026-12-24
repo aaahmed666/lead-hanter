@@ -37,7 +37,6 @@ search_engine: {}
 const tool = new URL("../../", import.meta.url).pathname;
 cpSync(`${tool}src`, `${dir}src`, { recursive: true });
 cpSync(`${tool}main.py`, `${dir}main.py`);
-writeFileSync(`${dir}.env`, "SITE_URL=http://127.0.0.1:3021\nSITE_TOKEN=e2e-only-token-e2e-only-token-e2e\n");
 mkdirSync(`${dir}.venv/bin`, { recursive: true });
 writeFileSync(
   `${dir}.venv/bin/python`,

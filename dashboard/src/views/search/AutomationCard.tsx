@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, Download } from "lucide-react";
+import { BellRing } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -11,26 +11,18 @@ import { ErrorMessage, Skeleton } from "@/components/ui/states";
 import { errorKey } from "@/lib/api";
 import { SEARCH_EVERY_HOURS } from "@/lib/constants";
 import { formatNumber } from "@/lib/format";
-import { useAutomation, usePullSiteRequests, useSaveAutomation, useTryAlarm } from "@/services/automation";
+import { useAutomation, useSaveAutomation, useTryAlarm } from "@/services/automation";
 import type { Automation } from "@/types";
 import { TelegramSetup } from "./TelegramSetup";
 
 const SERVICES = [
   { name: "telegram", ready: "telegram_ready", keys: "" },
   { name: "youtube", ready: "youtube_ready", keys: "YOUTUBE_API_KEY" },
-  { name: "site", ready: "site_ready", keys: "SITE_URL, SITE_TOKEN" },
 ] as const;
 const SWITCH = ["on", "off"] as const;
 
 function ConnectedServices({ automation }: { automation: Automation }) {
-  const { t, i18n } = useTranslation();
-  const pull = usePullSiteRequests();
-  const onPull = () =>
-    pull.mutate(undefined, {
-      onSuccess: ({ added }) =>
-        toast(t("automation.pulled", { count: added, formatted: formatNumber(added, i18n.language) })),
-      onError: (error) => toast.error(t(errorKey(error))),
-    });
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-2">
       <h3 className="text-xs text-soft">{t("automation.services")}</h3>
@@ -52,11 +44,6 @@ function ConnectedServices({ automation }: { automation: Automation }) {
         ))}
       </dl>
       <TelegramSetup ready={automation.telegram_ready} />
-      {automation.site_ready && (
-        <Button icon={<Download />} loading={pull.isPending} onClick={onPull} className="self-start">
-          {t("automation.pull")}
-        </Button>
-      )}
     </div>
   );
 }

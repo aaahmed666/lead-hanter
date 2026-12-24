@@ -42,7 +42,6 @@
     "text_needed": "الصق نص المنشور. نص منشورات إكس وحده يُقرأ من الرابط.",
     "post_unavailable": "المنشور محذوف أو حسابه خاص.",
     "add_failed": "لم يُحفظ الطلب. أعد المحاولة، والتفاصيل في logs/app.log.",
-    "site_unreachable": "تعذر الاتصال بالموقع العام. راجع SITE_URL و SITE_TOKEN في ملف .env.",
     "telegram_token_invalid": "التوكن غير صحيح. انسخه كاملًا من BotFather.",
     "telegram_unreachable": "تعذر الاتصال بـ Telegram. أعد المحاولة بعد قليل.",
     "telegram_start_missing": "لم يصل Start بعد. افتح البوت من الزر واضغط Start، ثم أكّد.",
@@ -164,7 +163,9 @@
     "country": {
       "all": "الكل",
       "sa": "السعودية",
-      "other": "خارج السعودية",
+      "eg": "مصر",
+      "ly": "ليبيا",
+      "other": "بلد آخر",
       "unknown": "غير واضح"
     },
     "source": {
@@ -324,7 +325,8 @@
     "label": "المطلوب",
     "all": "الكل",
     "project": "مشروع",
-    "survey": "استبيان وتحليل",
+    "survey": "تحليل واستبيان",
+    "respondents": "محتاج ردود",
     "thesis": "ماجستير ودكتوراه",
     "idea": "فكرة مشروع"
   },
@@ -416,14 +418,6 @@
     "missing": "أضف {{keys}} في ملف .env",
     "telegram": "تنبيه Telegram للطلبات القوية",
     "youtube": "تعليقات يوتيوب",
-    "site": "طلبات الموقع العام",
-    "pull": "اجلب طلبات الموقع",
-    "pulled_zero": "لا طلبات جديدة من الموقع.",
-    "pulled_one": "وصل طلب جديد من الموقع.",
-    "pulled_two": "وصل طلبان جديدان من الموقع.",
-    "pulled_few": "وصلت {{formatted}} طلبات جديدة من الموقع.",
-    "pulled_many": "وصل {{formatted}} طلبًا جديدًا من الموقع.",
-    "pulled_other": "وصل {{formatted}} طلب جديد من الموقع.",
     "hours_one": "ساعة",
     "hours_two": "ساعتين",
     "hours_few": "{{formatted}} ساعات",

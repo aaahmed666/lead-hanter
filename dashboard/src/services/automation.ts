@@ -15,14 +15,6 @@ export function useSaveAutomation() {
   });
 }
 
-export function usePullSiteRequests() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: () => api<{ added: number }>("/site-requests", { method: "POST", body: {} }),
-    onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.leads }),
-  });
-}
-
 export function useTelegramStep() {
   const client = useQueryClient();
   return useMutation({

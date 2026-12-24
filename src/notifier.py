@@ -11,7 +11,7 @@ log = logging.getLogger(__name__)
 MAX_MESSAGE = 3900
 MAX_LEAD_TEXT = 350
 MAX_URL = 1000
-SERVICE_LABELS = {"project": "مشروع", "survey": "استبيان وتحليل",
+SERVICE_LABELS = {"project": "مشروع", "survey": "تحليل واستبيان", "respondents": "محتاج ردود",
                   "thesis": "ماجستير أو دكتوراه", "idea": "فكرة مشروع"}
 
 

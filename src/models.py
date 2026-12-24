@@ -85,7 +85,7 @@ class Lead:
     service: str | None = None       # project | survey | thesis | idea
     university: str | None = None
     specialty: str | None = None     # مفتاح من specialties في config.yaml
-    country: str | None = None       # sa | other
+    country: str | None = None       # sa | eg | ly | other
     id: str = field(init=False)
 
     def __post_init__(self) -> None:

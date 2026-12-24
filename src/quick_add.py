@@ -10,7 +10,7 @@ from .scoring import evaluate
 
 MANUAL, SITE = "manual", "site"
 MAX_TEXT = 4000
-SERVICES = ("project", "survey", "thesis", "idea")
+SERVICES = ("project", "survey", "respondents", "thesis", "idea")
 
 
 class AddError(Exception):
