@@ -1,8 +1,7 @@
 """توزيع البحث على الجامعات والمواضيع والمنصات بالدور بين مرات التشغيل."""
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
-# مع البحث المستمر: إعادة الصيغة الثابتة قبل ساعة تعيد النتائج نفسها
-FIXED_EVERY = timedelta(hours=1)
+from .platforms import every
 
 
 def coverage_queries(config: dict) -> list[str]:
@@ -16,8 +15,9 @@ def coverage_queries(config: dict) -> list[str]:
 
 
 def due_fixed(config: dict, last_success: dict[str, str]) -> list[str]:
-    recent = (datetime.now(timezone.utc) - FIXED_EVERY).isoformat()
-    return [query for query in config["search_queries"] if last_success.get(query, "") < recent]
+    now = datetime.now(timezone.utc)
+    return [query for query in config["search_queries"]
+            if last_success.get(query, "") < (now - every(config, query)).isoformat()]
 
 
 def hourly_due(config: dict, last_success: dict[str, str]) -> bool:
@@ -26,11 +26,9 @@ def hourly_due(config: dict, last_success: dict[str, str]) -> bool:
 
 
 def plan_queries(config: dict, last_success: dict[str, str]) -> list[str]:
-    """صيغ هذا التشغيل: الثابتة التي مرت عليها ساعة، ثم ما لم ينجح البحث عنه بعد، ثم الأقدم.
+    """صيغ هذا التشغيل: الثابتة التي حان موعد وكيلها، ثم ما لم ينجح البحث عنه بعد، ثم الأقدم.
 
-    مكان كل صيغة ثابتة لم يحن وقتها تأخذه صيغة جامعة، فيبقى حجم التشغيل كما هو."""
-    fixed = due_fixed(config, last_success)
+    ما لم يحن موعده لا يُعوَّض بغيره، فيقصر التشغيل ويصل الطلب أسرع."""
     # sorted مستقر، فيبقى ترتيب الأهمية بين ما لم يُجرَّب
     waiting = sorted(coverage_queries(config), key=lambda query: last_success.get(query, ""))
-    room = config.get("coverage_queries_per_run", 0) + len(config["search_queries"]) - len(fixed)
-    return [*fixed, *waiting[:room]]
+    return [*due_fixed(config, last_success), *waiting[:config.get("coverage_queries_per_run", 0)]]

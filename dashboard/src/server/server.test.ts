@@ -16,6 +16,7 @@ search_queries:
   - 'site:x.com "مشروع تخرج"'
   - "second"
 exclude_keywords: []
+search_agents: { x: { every_hours: 1 } }
 search_engine:
   delay_seconds: [3, 6]      # spacing
 scoring:
@@ -139,7 +140,7 @@ describe("search config", () => {
 });
 
 describe("search run", () => {
-  const start = (headers = {}) => startRun(request("/api/search-run", "POST", {}, headers));
+  const start = (headers = {}, body = {}) => startRun(request("/api/search-run", "POST", body, headers));
   const state = async () => (await getRun(request("/api/search-run"))).json();
   const fakePython = (script: string) => {
     mkdirSync(path.join(dir, ".venv/bin"), { recursive: true });
@@ -162,6 +163,10 @@ describe("search run", () => {
       3000,
     );
     expect(readFileSync(path.join(dir, "args"), "utf8").trim()).toBe("main.py --interactive");
+    for (const agent of ["myspace", "--add", 1]) expect((await start({}, { agent })).status).toBe(422);
+    expect((await start({}, { agent: "x" })).status).toBe(200);
+    await vi.waitFor(async () => expect((await state()).running).toBe(false), 3000);
+    expect(readFileSync(path.join(dir, "args"), "utf8").trim()).toBe("main.py --interactive --agent x");
     fakePython("exit 2");
     await start();
     await vi.waitFor(async () => expect(await state()).toMatchObject({ running: false, ok: false }), 3000);

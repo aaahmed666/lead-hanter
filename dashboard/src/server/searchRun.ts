@@ -12,8 +12,8 @@ const shared = globalThis as typeof globalThis & { leadHunterRun?: SearchRun };
 
 export const readSearchRun = (): SearchRun => shared.leadHunterRun ?? IDLE;
 
-/** Starts `main.py --interactive`, exactly as in a terminal. Nothing from the request reaches the command. */
-export function startSearchRun(): SearchRun {
+/** Starts `main.py --interactive`, for every platform or for one `agent` that `parseAgent` accepted. */
+export function startSearchRun(agent?: string): SearchRun {
   if (readSearchRun().running) throw new ApiError(409, "search_running");
   if (!existsSync(pythonPath())) throw new ApiError(500, "python_missing");
   const before = listLeads().length;
@@ -30,7 +30,10 @@ export function startSearchRun(): SearchRun {
       added: Math.max(0, listLeads().length - before),
     };
   };
-  const child = spawn(pythonPath(), ["main.py", "--interactive"], { cwd: toolDir(), stdio: "ignore" });
+  const child = spawn(pythonPath(), ["main.py", "--interactive", ...(agent ? ["--agent", agent] : [])], {
+    cwd: toolDir(),
+    stdio: "ignore",
+  });
   child.once("error", () => finish(false));
   child.once("exit", (code) => finish(code === 0));
   return run;

@@ -5,6 +5,7 @@
 3. عدّل الكلمات المفتاحية في `config.yaml` إذا أردت.
 4. جرّب دون حفظ أو إرسال: `python main.py --source youtube --dry-run`
 5. شغّل يوميًا: `python main.py --interactive` (يفتح Chrome وينتظرك إذا ظهرت CAPTCHA؛ بدونها يتخطى المحرك). النتائج في `data/` والأخطاء في `logs/app.log`.
+   منصة واحدة فقط: `python main.py --interactive --agent x`. وكلاء المنصات ومواعيدهم في `search_agents` داخل `config.yaml`.
 6. لوحة المتابعة: راجع `dashboard/README.md`. منها تربط تيليجرام وتشغّل البحث التلقائي.
 7. لقراءة جروبات تيليجرام الجامعية لحظة بلحظة: افتح https://my.telegram.org للحصول على `api_id` و`api_hash`، ثم `python main.py --telegram-login` مرة واحدة. بعدها تشغّل اللوحة القارئ وحدها. لا يقرأ المحادثات الخاصة، ولا يرسل شيئًا بحسابك، ولا يحفظ أسماء. ملف `data/telegram.session` يفتح حسابك فلا تشاركه.
 

@@ -4,11 +4,13 @@ import fcntl
 import getpass
 import logging
 import os
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from dotenv import set_key
 from telethon import TelegramClient, events
+from telethon.errors import RPCError
 
 from .classify import university_of
 from .config import ROOT, Secrets
@@ -169,10 +171,27 @@ def listen(config: dict, secrets: Secrets, db_path: Path, csv_path: Path) -> int
             return 2
 
 
+def international(phone: str) -> str:
+    """يضيف كود مصر أو السعودية إلى رقم جوال محلي. فارغ إذا لم يُعرف الرقم."""
+    digits = re.sub(r"[^0-9+]", "", phone)
+    if re.fullmatch(r"(\+|00)[1-9]\d{7,14}", digits):
+        return re.sub(r"^00", "+", digits)
+    for local, code in ((r"(?:20)?0?(1[0125]\d{8})", "+20"), (r"(?:966)?0?(5\d{8})", "+966")):
+        if match := re.fullmatch(local, digits):
+            return code + match[1]
+    return ""
+
+
+def ask_phone() -> str:
+    while not (phone := international(input("رقمك في تيليجرام: "))):
+        print("الرقم غير صحيح. اكتبه بكود الدولة، مثل +20 أو +966.")
+    return phone
+
+
 async def _login(api_id: int, api_hash: str) -> str:
     client = TelegramClient(str(SESSION), api_id, api_hash)
     # كلمة سر التحقق بخطوتين لا تظهر أثناء الكتابة ولا تُحفظ
-    await client.start(phone=lambda: input("رقمك بالصيغة الدولية (+20...): ").strip(),
+    await client.start(phone=ask_phone,
                        code_callback=lambda: input("الكود الذي وصلك في تيليجرام: ").strip(),
                        password=lambda: getpass.getpass("كلمة سر التحقق بخطوتين: "))
     try:
@@ -196,6 +215,15 @@ def login(secrets: Secrets, env_path: Path = ROOT / ".env") -> int:
         set_key(env_path, "TELEGRAM_API_HASH", api_hash, quote_mode="never")
     SESSION.parent.mkdir(exist_ok=True)
     os.umask(0o077)  # ملف الجلسة يفتح الحساب، فلا يقرؤه غير صاحب الجهاز
-    name = asyncio.run(_login(int(api_id), api_hash))
+    with LOCK.open("w") as lock:
+        try:  # القارئ لا يفتح ملف الجلسة أثناء الدخول
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            pass
+        try:
+            name = asyncio.run(_login(int(api_id), api_hash))
+        except RPCError as exc:
+            print(f"رفض تيليجرام الدخول: {exc}. شغّل الأمر مرة أخرى.")
+            return 2
     print(f"تم الدخول باسم {name}. القارئ سيبدأ وحده من اللوحة خلال دقيقة.")
     return 0

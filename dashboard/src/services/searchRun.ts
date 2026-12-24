@@ -29,7 +29,9 @@ export function useSearchRun() {
 export function useStartSearch() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () => api<SearchRun>("/search-run", { method: "POST", body: {} }),
+    /** Every platform, or only the one named. */
+    mutationFn: (agent?: string) =>
+      api<SearchRun>("/search-run", { method: "POST", body: agent ? { agent } : {} }),
     onSuccess: (run) => client.setQueryData(queryKeys.searchRun, run),
     onError: () => void client.invalidateQueries({ queryKey: queryKeys.searchRun }),
   });

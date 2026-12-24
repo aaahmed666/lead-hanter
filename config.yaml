@@ -57,6 +57,22 @@ telegram_reader:
   catch_up_hours: 48       # ما كُتب والقارئ متوقف
   catch_up_messages: 1000  # لكل جروب بحد أقصى
 
+# وكيل لكل منصة، بترتيب الأهمية: الأول يبحث أولًا ويرسل طلباته قبل أن يبدأ التالي.
+# صيغ الوكيل هي ما يحمل site: منصته في search_queries. every_hours: متى يعيد صيغه الثابتة.
+# engines: محركات هذا الوكيل فقط، وبدونها يستخدم الكل.
+search_agents:
+  x: {every_hours: 1, engines: [duckduckgo]}  # طلبات قصيرة باللهجة: "ابي احد"، "تكفون"، واستبيانات. أكثر المنصات نتائج
+  facebook: {every_hours: 1}   # منشورات المجموعات. أكثر المنصات تنبيهات
+  tiktok: {every_hours: 2}     # فيديوهات عن المشاريع، والطلب غالبًا في التعليقات
+  instagram: {every_hours: 2}  # حسابات الأندية وإعلانات الاستبيانات
+  threads: {every_hours: 2}    # أسئلة قصيرة مثل إكس، بعدد أقل
+  youtube: {every_hours: 6}    # شروحات. الطلبات في التعليقات، وتحتاج YOUTUBE_API_KEY
+  telegram: {every_hours: 24}  # محركات البحث لا ترى الجروبات: يقرؤها telegram_reader
+  linkedin: {every_hours: 6}   # إعلانات وخريجون أكثر من طلاب
+  snapchat: {every_hours: 6}   # حسابات أندية، والطلبات نادرة
+  reddit: {every_hours: 6}     # عدد قليل من السعودية
+  discord: {every_hours: 6}    # صفحات سيرفرات، لا رسائل
+
 # كل صيغة هنا أعادت نتيجة مناسبة على الأقل في اختبار 24 ديسمبر 2026 (آخر شهر).
 search_queries:
   - 'site:x.com ابي احد يساعدني في مشروع التخرج'
@@ -110,12 +126,14 @@ search_queries:
 
 # التغطية: كل موضوع مع كل جامعة على كل مجموعة منصات، بالدور.
 # يبدأ كل تشغيل بما لم يُبحث عنه بعد، ثم بالأقدم.
-coverage_queries_per_run: 5
+coverage_queries_per_run: 12
 
-# منصات المجموعة الواحدة تُطلب في بحث واحد لتقليل ظهور CAPTCHA.
+# كل منصة وحدها، فيعرف وكيلها ما بقي عليه من الجامعات.
 platform_groups:
-  - ["x.com", "instagram.com", "tiktok.com", "t.me"]
-  - ["facebook.com", "linkedin.com", "snapchat.com", "threads.com", "reddit.com", "discord.com", "youtube.com"]
+  - ["x.com"]
+  - ["facebook.com"]
+  - ["instagram.com"]
+  - ["tiktok.com"]
 
 coverage_topics:
   - "احد يساعدني مشروع تخرج"
@@ -223,8 +241,8 @@ search_engine:
   page_timeout_seconds: 15
   max_age_days: 120          # أقصى عمر لمنشور X أو تيك توك أو إنستجرام، محسوب من رابطه
   delay_seconds: [3, 6]      # تأخير عشوائي بين الطلبات
-  time_budget_seconds: 480
-  # تُجرَّب بالترتيب. المحرك الذي يعرض CAPTCHA يتوقف استخدامه حتى نهاية التشغيل.
+  time_budget_seconds: 480   # لكل وكيل
+  # الثاني يُسأل فقط إذا لم يُجب الأول. المحرك الذي يعرض CAPTCHA يتوقف استخدامه حتى نهاية التشغيل.
   engines:
     - name: duckduckgo      # df=y: آخر سنة
       url: "https://html.duckduckgo.com/html/?df=y&q={query}"

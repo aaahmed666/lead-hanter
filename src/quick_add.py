@@ -2,9 +2,9 @@
 from urllib.parse import urlparse
 
 from .availability import check, is_available
-from .collectors.search_engine import platform_of
 from .db import LeadStore
 from .models import Lead
+from .platforms import platform_of
 from .posts import published_at
 from .scoring import evaluate
 

@@ -9,7 +9,8 @@ import main
 from src import http, notifier
 from src.collectors import COLLECTORS, youtube
 from src.collectors.base import Collector
-from src.collectors.search_engine import EngineBlocked, SearchEngineCollector, platform_of, resolve_url
+from src.collectors.search_engine import EngineBlocked, SearchEngineCollector, resolve_url
+from src.platforms import platform_of
 from src.config import Secrets
 from src.db import LeadStore
 from src.posts import published_at

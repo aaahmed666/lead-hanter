@@ -112,3 +112,11 @@ def test_a_broken_message_does_not_stop_the_reader(config, tmp_path):
 def test_listening_without_login_says_so(config, tmp_path, monkeypatch):
     monkeypatch.setattr(reader, "LOCK", tmp_path / "lock")
     assert reader.listen(config, Secrets(), tmp_path / "a", tmp_path / "b") == 2
+
+
+@pytest.mark.parametrize("typed, phone", [
+    ("1000000000", "+201000000000"), ("0100 000 0000", "+201000000000"), ("201000000000", "+201000000000"),
+    ("+20 100 000 0000", "+201000000000"), ("0500000000", "+966500000000"), ("00966500000000", "+966500000000"),
+    ("+14155550100", "+14155550100"), ("12345", ""), ("", "")])
+def test_local_phone_gets_its_country_code(typed, phone):
+    assert reader.international(typed) == phone

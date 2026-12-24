@@ -294,6 +294,35 @@
       "found_zero": "none found",
       "found_one": "1 found",
       "found_other": "{{formatted}} found"
+    },
+    "agents": {
+      "title": "One agent per platform",
+      "hint": "Each agent searches its own platform and sends its strong requests when it finishes, before the next one starts.",
+      "run": "Search",
+      "runOne": "Search {{platform}} only",
+      "last": "Last search {{ago}}",
+      "requests_zero": "No requests yet",
+      "requests_one": "One request",
+      "requests_other": "{{formatted}} requests",
+      "phrases_zero": "No phrases",
+      "phrases_one": "One phrase",
+      "phrases_other": "{{formatted}} phrases",
+      "every_zero": "Every hour",
+      "every_one": "Every hour",
+      "every_other": "Every {{formatted}} hours",
+      "about": {
+        "x": "Short requests in Saudi dialect, and surveys. The most results.",
+        "facebook": "Group posts. The most alerts.",
+        "tiktok": "Videos about graduation projects. Requests are often in the comments, so open the video.",
+        "instagram": "Student club accounts and surveys.",
+        "threads": "Short questions like X, but fewer.",
+        "youtube": "Project tutorials. Requests in comments need a YouTube key.",
+        "telegram": "Search engines cannot see groups. The Telegram reader reads them once your account is linked.",
+        "linkedin": "More graduates and ads than students.",
+        "snapchat": "Club accounts. Requests are rare.",
+        "reddit": "Few people from Saudi Arabia.",
+        "discord": "Server pages only, not their messages."
+      }
     }
   },
   "searchNow": {

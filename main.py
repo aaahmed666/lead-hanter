@@ -6,11 +6,13 @@ import sys
 
 from src.availability import check_all, is_available
 from src.collectors import COLLECTORS
+from src.collectors.base import Collector
 from src.config import ROOT, ConfigError, Secrets, load_config, load_secrets
 from src.coverage import hourly_due, plan_queries
 from src.db import LeadStore
 from src.models import Lead, QueryRun
 from src.notifier import build_messages, send_digest
+from src.platforms import PLATFORM_DOMAINS, by_agent, only
 from src.quick_add import MANUAL, SITE, AddError, add
 from src import alarm, telegram_reader, telegram_setup
 from src.scoring import evaluate, is_club, is_excluded, is_relevant
@@ -24,6 +26,8 @@ CSV_PATH = DATA_DIR / "leads.csv"
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="جمع الأسئلة العامة عن مشاريع التخرج")
     parser.add_argument("--source", choices=[*COLLECTORS, "all"], default="all")
+    parser.add_argument("--agent", choices=sorted(set(PLATFORM_DOMAINS.values())),
+                        help="وكيل منصة واحدة فقط، دون انتظار البقية")
     parser.add_argument("--dry-run", action="store_true", help="عرض النتائج دون حفظ أو إرسال")
     parser.add_argument("--interactive", action="store_true",
                         help="فتح Chrome ظاهرًا وانتظارك لحل CAPTCHA بنفسك")
@@ -64,19 +68,46 @@ def gather(source: str, config: dict, secrets: Secrets,
     unique: dict[str, Lead] = {}
     for name in (COLLECTORS if source == "all" else [source]):
         collector = COLLECTORS[name](config, secrets)
-        found = collector.run()
-        relevant = [lead for lead in found
-                    if is_relevant(lead.text, config["keywords"]) or is_club(lead.text, config)]
-        kept = [lead for lead in relevant if is_club(lead.text, config)
-                or not is_excluded(lead.text, config.get("exclude_keywords") or [])]
-        log.info("%s: %d مجموعة، %d مرتبطة بالموضوع، %d إعلان مستبعد",
-                 name, len(found), len(relevant), len(relevant) - len(kept))
-        if runs is not None:
-            runs.extend(summarize_queries(name, collector.query_status, found, relevant, kept))
-        for lead in kept:
-            evaluate(lead, config)
-            unique.setdefault(lead.id, lead)
+        try:
+            for lead in collect(name, collector, config, runs):
+                unique.setdefault(lead.id, lead)
+        finally:
+            collector.close()
     return list(unique.values())
+
+
+def collect(name: str, collector: Collector, config: dict, runs: list[QueryRun] | None = None) -> list[Lead]:
+    found = collector.run()
+    relevant = [lead for lead in found
+                if is_relevant(lead.text, config["keywords"]) or is_club(lead.text, config)]
+    kept = [lead for lead in relevant if is_club(lead.text, config)
+            or not is_excluded(lead.text, config.get("exclude_keywords") or [])]
+    log.info("%s: %d مجموعة، %d مرتبطة بالموضوع، %d إعلان مستبعد",
+             name, len(found), len(relevant), len(relevant) - len(kept))
+    if runs is not None:
+        runs.extend(summarize_queries(name, collector.query_status, found, relevant, kept))
+    unique: dict[str, Lead] = {}
+    for lead in kept:
+        evaluate(lead, config)
+        unique.setdefault(lead.id, lead)
+    return list(unique.values())
+
+
+def run_agents(config: dict, secrets: Secrets) -> list[QueryRun]:
+    """كل وكيل يحفظ ويرسل حين ينتهي، فلا ينتظر الطلب القوي بقية المنصات."""
+    every_run: list[QueryRun] = []
+    collector = COLLECTORS["search_engine"](config, secrets)
+    try:
+        for agent, queries in by_agent(config):
+            runs: list[QueryRun] = []
+            collector.config = {**config, "search_queries": queries}
+            leads = collect("search_engine", collector, config, runs)
+            log.info("وكيل %s: %d صيغة، %d نتيجة مناسبة", agent or "عام", len(queries), len(leads))
+            save_and_notify(drop_unavailable(leads, config), config, secrets, runs, recheck=False)
+            every_run += runs
+    finally:
+        collector.close()
+    return every_run
 
 
 def engines_refused(runs: list[QueryRun]) -> bool:
@@ -102,6 +133,14 @@ def drop_unavailable(leads: list[Lead], config: dict) -> list[Lead]:
     if len(available) < len(leads):
         log.info("استُبعد %d منشور محذوف أو خاص", len(leads) - len(available))
     return available
+
+
+def recheck_all() -> None:
+    store = LeadStore(DB_PATH, CSV_PATH)
+    try:
+        recheck_saved(store)
+    finally:
+        store.close()
 
 
 def recheck_saved(store: LeadStore) -> None:
@@ -192,16 +231,26 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         config["search_engine"]["interactive"] = args.interactive
         last_success = successful_runs()
-        recheck = hourly_due(config, last_success)
+        recheck = not args.agent and hourly_due(config, last_success)
+        if args.agent:
+            config = only(config, args.agent)
         config["search_engine"]["fresh_queries"] = config["search_queries"]
         config["search_queries"] = plan_queries(config, last_success)
         secrets = load_secrets()
         runs: list[QueryRun] = []
-        leads = drop_unavailable(gather(args.source, config, secrets, runs), config)
-        if args.dry_run:
-            preview(leads, config)
+        if args.dry_run or args.source == "youtube":
+            leads = drop_unavailable(gather(args.source, config, secrets, runs), config)
+            if args.dry_run:
+                preview(leads, config)
+            else:
+                save_and_notify(leads, config, secrets, runs, recheck)
         else:
-            save_and_notify(leads, config, secrets, runs, recheck)
+            if args.source == "all" and args.agent in (None, "youtube"):
+                save_and_notify(drop_unavailable(gather("youtube", config, secrets, runs), config),
+                                config, secrets, runs, recheck=False)
+            runs += run_agents(config, secrets)
+            if recheck:  # بعد التنبيهات: فحص المحفوظ قد يطول
+                recheck_all()
         if engines_refused(runs):
             log.warning("لم يُجب أي محرك بحث في هذا التشغيل")
             return 1

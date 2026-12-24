@@ -48,3 +48,12 @@ Start with Flow. Move to Kling only if the result is not good enough.
 - Faces drifting: repeat the clothes and hair in the same words in every clip.
 - The wrong mouth moving: name the only speaker in each shot, and say the other keeps the mouth closed.
 - Too many lines: about 12 to 18 Japanese syllables for each 3 seconds.
+
+## Learned from the first Flow video (24 Dec 2026)
+- Make a still key image for each shot first (Nano Banana, no credits used), check clothes and positions, then animate it. Fixing a still is free; a wrong clip costs 10 credits.
+- "Audio generation failed" is refunded. Longer Japanese lines and simpler sound directions fixed it.
+- Say "LONG-SLEEVED" and repeat every garment. One clip still changed the student's hoodie to a grey shirt; a tighter crop on the other character saved it.
+- Clips often dissolve between two shots. Cut the dissolve out and keep a hard cut.
+- Speech times: measure the level between 250 and 3000 Hz per quarter second, then set the subtitles from it. Someone who can hear still has to check them.
+- Working example outside the repo: `studio/anime/03-principal-ai/build.py` (cuts, crop, subtitles, end card).
+- A live scene as source: the user and friends who agreed act it on a phone (20 to 45 s), and that video is the reference for faces, timing and gestures.

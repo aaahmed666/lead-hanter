@@ -31,12 +31,16 @@ class Collector(ABC):
     def out_of_time(self) -> bool:
         return time.monotonic() >= self._deadline
 
+    def close(self) -> None:
+        """يُستدعى بعد آخر run."""
+
     def run(self) -> list[Lead]:
         """لا يرمي استثناء أبدًا، ويحتفظ بما جُمع قبل أي فشل."""
         reason = self.missing_requirement()
         if reason:
             log.warning("تخطي %s: %s", self.name, reason)
             return []
+        self.query_status = {}
         self._deadline = time.monotonic() + self.settings["time_budget_seconds"]
         leads: list[Lead] = []
         try:

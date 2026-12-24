@@ -18,6 +18,7 @@ exclude_keywords: ["نوفر لك"]
 club_keywords: ["نادي طلابي"]
 coverage_topics: ["نادي طلابي"]
 platform_groups: [["x.com", "instagram.com"]]
+search_agents: { x: { every_hours: 1 }, tiktok: { every_hours: 2 } }
 coverage_queries_per_run: 1
 universities: ["جامعة الملك سعود", "جامعة جدة"]
 scoring: { project: ["مشروع تخرج"], help: ["محتاج حد", "ابي احد"], urgency: ["ضروري"], paid: ["بمقابل"] }

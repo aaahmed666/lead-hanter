@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
-import { isScalar, isSeq, parseDocument, type Document } from "yaml";
+import { isMap, isScalar, isSeq, parseDocument, type Document } from "yaml";
 import { LIMITS } from "@/lib/constants";
 import { checkPhrase } from "@/lib/phrases";
 import { PHRASE_LISTS, type PhraseList, type SearchConfig } from "@/types";
 import { ApiError } from "./http";
+import { agentsOf } from "@/lib/agents";
 import { coverageOf } from "@/lib/coverage";
-import { answeredQueries, queryStats } from "./leadsRepo";
+import { answeredQueries, listLeads, queryStats } from "./leadsRepo";
 import { configPath } from "./paths";
 
 const versionOf = (source: string) => createHash("sha256").update(source).digest("hex").slice(0, 16);
@@ -24,6 +25,7 @@ function toSearchConfig(source: string, doc: Document): SearchConfig {
   const data = doc.toJS() as Record<string, unknown>;
   const scoring = (data.scoring ?? {}) as Record<string, unknown>;
   const search_queries = strings(data.search_queries);
+  const stats = queryStats(search_queries);
   return {
     version: versionOf(source),
     search_queries,
@@ -33,7 +35,8 @@ function toSearchConfig(source: string, doc: Document): SearchConfig {
     club_keywords: strings(data.club_keywords),
     universities: strings(data.universities),
     signals: ["project", "help", "urgency"].flatMap((key) => strings(scoring[key])),
-    stats: queryStats(search_queries),
+    stats,
+    agents: agentsOf(data.search_agents, stats, listLeads()),
     coverage: coverageOf(
       {
         groups: Array.isArray(data.platform_groups) ? data.platform_groups.map(strings) : [],
@@ -94,4 +97,13 @@ export function saveSearchConfig({ version, list, phrases }: ConfigChange): Sear
   writeFileSync(temporary, next);
   renameSync(temporary, configPath());
   return toSearchConfig(next, doc);
+}
+
+/** Only a platform named in the settings may reach the search command. */
+export function parseAgent({ agent }: Record<string, unknown>): string | undefined {
+  if (agent === undefined) return undefined;
+  const agents = load().doc.get("search_agents");
+  if (typeof agent !== "string" || !isMap(agents) || !agents.has(agent))
+    throw new ApiError(422, "invalid_body");
+  return agent;
 }

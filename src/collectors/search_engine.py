@@ -20,20 +20,15 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 
 from ..alarm import browser_pid, calling_user
+from ..config import Secrets
 from ..models import Lead, account_of
+from ..platforms import allows, platform_of
 from ..posts import published_at
 from ..scoring import is_club
 from .base import Collector
 
 log = logging.getLogger(__name__)
 
-PLATFORM_DOMAINS = {
-    "tiktok.com": "tiktok", "instagram.com": "instagram", "facebook.com": "facebook",
-    "linkedin.com": "linkedin", "x.com": "x", "twitter.com": "x",
-    "t.me": "telegram", "telegram.me": "telegram", "snapchat.com": "snapchat",
-    "threads.com": "threads", "threads.net": "threads", "reddit.com": "reddit",
-    "discord.com": "discord", "discord.gg": "discord", "youtube.com": "youtube",
-}
 RENDER_WAIT = 6
 # بعد الحل يعيد المحرك تحميل الصفحة؛ القراءة قبل أن تستقر تُضيع نتيجتك
 SETTLE_SECONDS = 3
@@ -59,32 +54,30 @@ def resolve_url(href: str) -> str:
     return href
 
 
-def platform_of(url: str) -> str | None:
-    """None لأي نطاق خارج المنصات المطلوبة؛ المحركات تتجاهل site: أحيانًا."""
-    host = (urlparse(url).hostname or "").lower()
-    for domain, platform in PLATFORM_DOMAINS.items():
-        if host == domain or host.endswith("." + domain):
-            return platform
-    return None
-
-
 class SearchEngineCollector(Collector):
     name = "search_engine"
 
+    def __init__(self, config: dict, secrets: Secrets):
+        super().__init__(config, secrets)
+        # تبقى بين وكيل وآخر: متصفح واحد، وCAPTCHA تُحل مرة واحدة
+        self._engines = list(self.settings["engines"])
+        self._driver = None
+
+    def close(self) -> None:
+        if self._driver:
+            self._driver.quit()
+            self._driver = None
+
     def collect(self) -> Iterator[Lead]:
-        engines = list(self.settings["engines"])
-        driver = self._start_driver()
-        try:
-            for query in self.config["search_queries"]:
-                for lead in self._search_with_fallback(driver, query, engines):
-                    lead.query = query
-                    yield lead
-                if not engines or self.out_of_time():
-                    break
-            if not engines:
-                log.warning("كل محركات البحث محجوبة الآن؛ لا نتائج إضافية من هذا المصدر")
-        finally:
-            driver.quit()
+        for query in self.config["search_queries"]:
+            if not self._engines or self.out_of_time():
+                break
+            self._driver = self._driver or self._start_driver()
+            for lead in self._search_with_fallback(self._driver, query, self._engines):
+                lead.query = query
+                yield lead
+        if not self._engines:
+            log.warning("كل محركات البحث محجوبة الآن؛ لا نتائج إضافية من هذا المصدر")
 
     def _start_driver(self) -> webdriver.Chrome:
         options = webdriver.ChromeOptions()
@@ -98,7 +91,7 @@ class SearchEngineCollector(Collector):
 
     def _search_with_fallback(self, driver, query: str, engines: list[dict]) -> list[Lead]:
         self.query_status[query] = "blocked"
-        for engine in list(engines):
+        for engine in [e for e in engines if allows(self.config, query, e["name"])]:
             if self.out_of_time():
                 break
             try:
@@ -118,8 +111,8 @@ class SearchEngineCollector(Collector):
                 continue
             self.query_status[query] = "ok"
             log.info("%s: %d نتيجة مناسبة لـ %s", engine["name"], len(leads), query)
-            if leads:
-                return leads
+            # محرك أجاب بلا نتائج يكفي: Bing يتجاهل site: ويعيد نتائج منصة أخرى
+            return leads
         return []
 
     def _mark_failed(self, query: str) -> None:

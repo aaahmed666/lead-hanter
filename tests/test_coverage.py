@@ -6,11 +6,12 @@ import main
 from main import engines_refused
 from src.collectors import COLLECTORS
 from src.collectors.base import Collector
-from src.collectors.search_engine import SearchEngineCollector, platform_of
+from src.collectors.search_engine import SearchEngineCollector
 from src.config import Secrets
 from src.coverage import coverage_queries, hourly_due, plan_queries
 from src.db import LeadStore
 from src.models import Lead, QueryRun, account_of
+from src.platforms import platform_of
 from src.scoring import evaluate, is_club
 
 SMALL = {"search_queries": ["fixed"], "platform_groups": [["x.com", "t.me"], ["reddit.com"]],
@@ -28,11 +29,11 @@ def test_rotation_starts_with_untried_then_oldest():
     assert plan_queries(SMALL, done)[1:] == [reddit_a, x_a]
 
 
-def test_fixed_phrase_waits_an_hour_and_gives_its_place_to_a_university():
+def test_fixed_phrase_waits_an_hour():
     def ago(minutes):
         return (datetime.now(timezone.utc) - timedelta(minutes=minutes)).isoformat(timespec="seconds")
     assert plan_queries(SMALL, {"fixed": ago(61)}) == plan_queries(SMALL, {})
-    assert plan_queries(SMALL, {"fixed": ago(50)}) == coverage_queries(SMALL)[:3]
+    assert plan_queries(SMALL, {"fixed": ago(50)}) == coverage_queries(SMALL)[:2]
     three = {"search_queries": ["a", "b", "c"]}
     assert hourly_due(three, {"a": ago(5)})
     assert not hourly_due(three, {"a": ago(5), "b": ago(5)})
@@ -53,7 +54,7 @@ def test_coverage_is_optional():
 def test_real_config_covers_every_university_and_known_platforms(config):
     queries = coverage_queries(config)
     assert len(config["universities"]) == len(set(config["universities"])) == 69
-    assert len(queries) == len(set(queries)) == 69 * 3 * 2
+    assert len(queries) == len(set(queries)) == 69 * 3 * 4
     assert all(platform_of(f"https://{d}/a") for group in config["platform_groups"] for d in group)
 
 

@@ -147,6 +147,10 @@ describe("SearchView", () => {
     coverage_topics: [],
     club_keywords: [],
     universities: ["جامعة أ"],
+    agents: [
+      { platform: "x", every_hours: 1, phrases: 2, last_run_at: null, saved: 5, requests: 3 },
+      { platform: "telegram", every_hours: 24, phrases: 0, last_run_at: null, saved: 0, requests: 0 },
+    ],
     coverage: { total: 6, done: 1, per_run: 2, platforms: ["x.com"], found: { "جامعة أ": 3 } },
     stats: [
       {
@@ -167,6 +171,17 @@ describe("SearchView", () => {
     expect(screen.getAllByText("This list is empty.")).toHaveLength(3);
     expect(screen.getByText(/1 of 6 searches done.*At most 3 runs left/)).toBeInTheDocument();
     expect(screen.getByText("3 found")).toBeInTheDocument();
+  });
+  it("runs the agent of one platform, and offers no search where there are no phrases", async () => {
+    const idle = { running: false, started_at: null, finished_at: null, ok: null, added: 0 };
+    fetchMock.mockImplementation((url, init) =>
+      reply(forCards(url) ?? (url === "/api/search-run" ? { ...idle, running: !!init?.method } : config)),
+    );
+    show(<SearchView />);
+    await userEvent.click(await screen.findByRole("button", { name: "Search X only" }));
+    expect(sent()).toEqual([["/api/search-run", { agent: "x" }]]);
+    expect(screen.getByText("3 requests")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Search Telegram only" })).not.toBeInTheDocument();
   });
   it("saves a new phrase with the version it read", async () => {
     fetchMock.mockImplementation((url, init) =>

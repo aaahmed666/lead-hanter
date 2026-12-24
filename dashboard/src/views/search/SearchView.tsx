@@ -12,6 +12,7 @@ import { adviseQuery, NEEDS_ATTENTION } from "@/lib/advice";
 import { formatNumber } from "@/lib/format";
 import { useSearchConfig } from "@/services/searchConfig";
 import { useViewer } from "@/providers/ViewerProvider";
+import { AgentsCard } from "./AgentsCard";
 import { AutomationCard } from "./AutomationCard";
 import { CoverageSection } from "./CoverageSection";
 import { PhraseChips } from "./PhraseChips";
@@ -63,6 +64,7 @@ function SearchSettings() {
       </PageHeader>
       <TeamCard />
       <AutomationCard />
+      <AgentsCard agents={config.data.agents} />
       <QueryList stats={config.data.stats} />
       <CoverageSection config={config.data} />
       <PhraseChips list="keywords" name="keywords" phrases={config.data.keywords} />

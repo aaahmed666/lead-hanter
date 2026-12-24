@@ -209,6 +209,17 @@ export interface Coverage {
   found: Record<string, number>;
 }
 
+/** One platform's search, with its own phrases and its own hours. */
+export interface SearchAgent {
+  platform: string;
+  every_hours: number;
+  /** How many fixed phrases it has. None for Telegram: its groups are read by the reader. */
+  phrases: number;
+  last_run_at: string | null;
+  saved: number;
+  requests: number;
+}
+
 export interface SearchConfig extends Record<PhraseList, string[]> {
   /** Changes whenever config.yaml changes; sent back on save so two editors cannot overwrite each other. */
   version: string;
@@ -216,6 +227,8 @@ export interface SearchConfig extends Record<PhraseList, string[]> {
   signals: string[];
   stats: QueryStats[];
   coverage: Coverage;
+  /** In the order they search. */
+  agents: SearchAgent[];
 }
 
 /** The last search started from the page. */

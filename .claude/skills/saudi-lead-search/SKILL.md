@@ -22,6 +22,12 @@ Output is `[found, relevant, requests] status phrase`. Keep a phrase with releva
 - `site:t.me` returned zero for all 9 phrases tried with the month filter. Read Telegram inside the groups instead (skill `student-groups`).
 - Reddit returns almost nothing for Saudi students. LinkedIn often fails on DuckDuckGo.
 
+## One agent per platform
+- `search_agents` in `config.yaml` lists the platforms in the order they search, with `every_hours` and, if needed, `engines`. An agent owns the phrases whose `site:` is its platform (`src/platforms.py`), and it saves and alerts before the next one starts.
+- Run one alone: `.venv/bin/python main.py --interactive --agent x`, or its button on the dashboard's search page.
+- Bing ignores `site:` (24 Dec 2026: LinkedIn, Discord and TikTok phrases returned the same TikTok page), so it is asked only when DuckDuckGo does not answer, and never for X. Google showed a CAPTCHA on the first search.
+- A browser per platform is not faster: they all ask the same engine from one address, and the CAPTCHA comes sooner.
+
 ## What to expect
 A returned result is not a request. 85 phrases gave no genuine new Saudi request that day. The strongest saved ones came from reading groups by hand. Say this plainly; do not promise that more phrases bring more requests.
 
