@@ -164,7 +164,7 @@ describe("SearchView", () => {
     expect(await screen.findByText("Stopped by a CAPTCHA.")).toBeInTheDocument();
     expect(screen.getByText(/One phrase needs a change/)).toBeInTheDocument();
     expect(screen.getAllByText("This list is empty.")).toHaveLength(3);
-    expect(screen.getByText(/1 of 6 searches done.*About 3 runs left/)).toBeInTheDocument();
+    expect(screen.getByText(/1 of 6 searches done.*At most 3 runs left/)).toBeInTheDocument();
     expect(screen.getByText("3 found")).toBeInTheDocument();
   });
   it("saves a new phrase with the version it read", async () => {

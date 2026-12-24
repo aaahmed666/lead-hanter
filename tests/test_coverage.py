@@ -1,11 +1,14 @@
+from datetime import datetime, timedelta, timezone
+
 import pytest
 
 import main
+from main import engines_refused
 from src.collectors import COLLECTORS
 from src.collectors.base import Collector
 from src.collectors.search_engine import SearchEngineCollector, platform_of
 from src.config import Secrets
-from src.coverage import coverage_queries, plan_queries
+from src.coverage import coverage_queries, hourly_due, plan_queries
 from src.db import LeadStore
 from src.models import Lead, QueryRun, account_of
 from src.scoring import evaluate, is_club
@@ -23,6 +26,24 @@ def test_rotation_starts_with_untried_then_oldest():
     assert plan_queries(SMALL, done)[1:] == [x_b, reddit_b]
     done |= {x_b: "2026-01-03", reddit_b: "2026-01-03"}
     assert plan_queries(SMALL, done)[1:] == [reddit_a, x_a]
+
+
+def test_fixed_phrase_waits_an_hour_and_gives_its_place_to_a_university():
+    def ago(minutes):
+        return (datetime.now(timezone.utc) - timedelta(minutes=minutes)).isoformat(timespec="seconds")
+    assert plan_queries(SMALL, {"fixed": ago(61)}) == plan_queries(SMALL, {})
+    assert plan_queries(SMALL, {"fixed": ago(50)}) == coverage_queries(SMALL)[:3]
+    three = {"search_queries": ["a", "b", "c"]}
+    assert hourly_due(three, {"a": ago(5)})
+    assert not hourly_due(three, {"a": ago(5), "b": ago(5)})
+
+
+def test_a_run_no_engine_answered_is_a_failure():
+    def runs(*statuses):
+        return [QueryRun("youtube", "k", "ok"), *(QueryRun("search_engine", "a", s) for s in statuses)]
+    assert engines_refused(runs("blocked", "failed"))
+    assert not engines_refused(runs("ok", "blocked"))
+    assert not engines_refused(runs())
 
 
 def test_coverage_is_optional():

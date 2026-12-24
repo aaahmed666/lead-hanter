@@ -7,7 +7,7 @@ import sys
 from src.availability import check_all, is_available
 from src.collectors import COLLECTORS
 from src.config import ROOT, ConfigError, Secrets, load_config, load_secrets
-from src.coverage import plan_queries
+from src.coverage import hourly_due, plan_queries
 from src.db import LeadStore
 from src.models import Lead, QueryRun
 from src.notifier import build_messages, send_digest
@@ -75,6 +75,12 @@ def gather(source: str, config: dict, secrets: Secrets,
     return list(unique.values())
 
 
+def engines_refused(runs: list[QueryRun]) -> bool:
+    """لوحة التحكم تنتظر قبل البحث التالي إذا فشل هذا، فلا يتكرر CAPTCHA بلا توقف."""
+    statuses = [run.status for run in runs if run.source == "search_engine"]
+    return bool(statuses) and "ok" not in statuses
+
+
 def successful_runs() -> dict[str, str]:
     if not DB_PATH.exists():
         return {}
@@ -113,11 +119,12 @@ def preview(leads: list[Lead], config: dict) -> None:
 
 
 def save_and_notify(leads: list[Lead], config: dict, secrets: Secrets,
-                    runs: list[QueryRun] | None = None) -> None:
+                    runs: list[QueryRun] | None = None, recheck: bool = True) -> None:
     DATA_DIR.mkdir(exist_ok=True)
     store = LeadStore(DB_PATH, CSV_PATH)
     try:
-        recheck_saved(store)
+        if recheck:
+            recheck_saved(store)
         added = store.save_new(leads)
         store.save_runs(runs or [])
         pending = store.pending(config["min_score"], config["max_notifications"], config["max_age_days"])
@@ -176,14 +183,19 @@ def main(argv: list[str] | None = None) -> int:
             log.info("أُعيد تصنيف %d نتيجة", reclassify(config))
             return 0
         config["search_engine"]["interactive"] = args.interactive
-        config["search_queries"] = plan_queries(config, successful_runs())
+        last_success = successful_runs()
+        recheck = hourly_due(config, last_success)
+        config["search_queries"] = plan_queries(config, last_success)
         secrets = load_secrets()
         runs: list[QueryRun] = []
         leads = drop_unavailable(gather(args.source, config, secrets, runs), config)
         if args.dry_run:
             preview(leads, config)
         else:
-            save_and_notify(leads, config, secrets, runs)
+            save_and_notify(leads, config, secrets, runs, recheck)
+        if engines_refused(runs):
+            log.warning("لم يُجب أي محرك بحث في هذا التشغيل")
+            return 1
     except ConfigError as exc:
         log.error("%s", exc)
         return 2

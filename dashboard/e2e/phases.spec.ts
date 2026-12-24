@@ -80,6 +80,8 @@ test("automatic search keeps its setting; no secret reaches the page", async ({ 
   test.skip(info.project.name === "flows-mobile", "one setting shared by both projects");
   await open(page, "/search");
   await page.getByRole("group", { name: "Status" }).getByText("On", { exact: true }).click();
+  await page.getByText("Nonstop", { exact: true }).click();
+  await expect(page.getByLabel("Nonstop")).toBeChecked();
   await page.getByText("12 hours", { exact: true }).click();
   await expect(page.getByLabel("12 hours")).toBeChecked();
   await page.reload();

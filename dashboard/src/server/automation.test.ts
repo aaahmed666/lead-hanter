@@ -13,6 +13,7 @@ import { GET as getReport } from "@/app/api/report/route";
 import { POST as telegram } from "@/app/api/telegram/route";
 import { GET as getToday } from "@/app/api/today/route";
 import { isSearchDue, tick } from "./scheduler";
+import { readSearchRun } from "./searchRun";
 
 let dir: string;
 const HEADERS = { host: "localhost:3010", "content-type": "application/json" };
@@ -125,6 +126,26 @@ describe("automation", () => {
     delete (globalThis as { leadHunterRun?: unknown }).leadHunterRun;
     expect(isSearchDue(start + 2.9 * 3_600_000)).toBe(false);
     expect(isSearchDue(start + 3 * 3_600_000)).toBe(true);
+  });
+  it.each([
+    ["starts again as soon as a search ends", "exit 0", 0],
+    ["rests half an hour after a search that failed", "exit 1", 30 * 60_000],
+  ])("nonstop: %s", async (_, script, rest) => {
+    fakePython(script);
+    expect((await put({ auto_search: true, every_hours: 0 })).status).toBe(200);
+    expect(isSearchDue(Date.now())).toBe(true);
+    await tick();
+    expect(isSearchDue(Date.now() + rest)).toBe(false);
+    await vi.waitFor(() => expect(readSearchRun().running).toBe(false));
+    const ended = Date.parse(readSearchRun().finished_at ?? "");
+    expect(isSearchDue(ended + rest)).toBe(true);
+    if (rest) expect(isSearchDue(ended + rest - 1)).toBe(false);
+  });
+  it("nonstop: does not retry every minute a search that could not start", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await put({ auto_search: true, every_hours: 0 });
+    await tick();
+    expect(isSearchDue(Date.now() + 60_000)).toBe(false);
   });
   it("waits a whole interval after a search that could not start", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);

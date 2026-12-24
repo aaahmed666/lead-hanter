@@ -58,7 +58,10 @@ export function AutomationCard() {
     () =>
       SEARCH_EVERY_HOURS.map((hours) => ({
         value: String(hours),
-        label: t("automation.hours", { count: hours, formatted: formatNumber(hours, i18n.language) }),
+        label:
+          hours === 0
+            ? t("automation.nonstop")
+            : t("automation.hours", { count: hours, formatted: formatNumber(hours, i18n.language) }),
       })),
     [i18n.language, t],
   );

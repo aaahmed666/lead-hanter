@@ -285,7 +285,7 @@
     "coverage": {
       "label": "Progress of the university round",
       "progress": "{{done}} of {{total}} searches done.",
-      "remaining": "About {{runs}} runs left, at {{perRun}} searches each.",
+      "remaining": "At most {{runs}} runs left, at {{perRun}} searches or more each.",
       "platforms": "Platforms:",
       "found_zero": "none found",
       "found_one": "1 found",
@@ -392,7 +392,7 @@
   },
   "automation": {
     "title": "Automatic search",
-    "hint": "Works while this dashboard runs on your computer. A Chrome window opens, and waits 3 minutes for you if a CAPTCHA appears.",
+    "hint": "Works while this dashboard runs on your computer. A Chrome window opens, and waits 3 minutes for you if a CAPTCHA appears. Nonstop starts a new search within a minute of the last one ending, and rests half an hour if the search engines refuse.",
     "state": "Status",
     "on": "On",
     "off": "Off",
@@ -403,6 +403,7 @@
     "missing": "Add {{keys}} to the .env file",
     "telegram": "Telegram alert for strong requests",
     "youtube": "YouTube comments",
+    "nonstop": "Nonstop",
     "hours_one": "hour",
     "hours_other": "{{formatted}} hours",
     "notLinked": "Not linked, follow the steps below",

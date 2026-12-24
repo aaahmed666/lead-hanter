@@ -46,6 +46,7 @@ Every route also answers 401 `signed_out` to someone from outside without a sess
 - A post with no known date never counts as recent.
 - `version` is a hash of `config.yaml`. A save against an older file is refused, so an edit made by hand is not lost.
 - The scheduler lives in the server process: no search runs while the server or the machine is off. The time of the last one is in `../data/settings.json`, so a restart does not repeat it.
+- `every_hours: 0` is nonstop: a search starts within a minute of the last one ending, and rests 30 minutes after one that failed. `main.py` exits with 1 when no search engine answered. A fixed phrase runs once an hour at most; university phrases take its place.
 - A contact exists only when a student gave it with consent. It is kept in its own table and can be deleted alone. Contacts are never collected from posts.
 - The CAPTCHA alarm (`../src/alarm.py`) only calls the user. The user solves the CAPTCHA.
 - The owner is whoever opens the dashboard at this machine: a local host name, without the headers Cloudflare adds. Everyone else needs a personal link.

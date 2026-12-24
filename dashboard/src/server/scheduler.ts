@@ -3,12 +3,20 @@ import { readSearchRun, startSearchRun } from "./searchRun";
 
 const TICK_MS = 60_000;
 const HOUR_MS = 3_600_000;
+/** Continuous search rests after a failed run, so a CAPTCHA nobody solves does not ring all day. */
+const REST_MS = 30 * 60_000;
 const shared = globalThis as typeof globalThis & { leadHunterTimer?: NodeJS.Timeout };
 
 export function isSearchDue(now: number): boolean {
   const { auto_search, every_hours, last_auto_at } = readSettings();
-  if (!auto_search || readSearchRun().running) return false;
-  const last = Date.parse(last_auto_at ?? readSearchRun().started_at ?? "");
+  const run = readSearchRun();
+  if (!auto_search || run.running) return false;
+  if (every_hours === 0) {
+    // A search that never started leaves no finish time, only the noted one.
+    const failedAt = run.ok === false ? run.finished_at : run.started_at ? null : last_auto_at;
+    return failedAt === null || now - Date.parse(failedAt) >= REST_MS;
+  }
+  const last = Date.parse(last_auto_at ?? run.started_at ?? "");
   return Number.isNaN(last) || now - last >= every_hours * HOUR_MS;
 }
 
