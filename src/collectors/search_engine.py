@@ -128,7 +128,10 @@ class SearchEngineCollector(Collector):
 
     def _search(self, driver, engine: dict, query: str) -> list[Lead] | None:
         """None إذا كانت الصفحة غير مفهومة، وقائمة فارغة إذا أجاب المحرك بلا نتائج."""
-        driver.get(engine["url"].format(query=quote_plus(query)))
+        # الصيغ الثابتة تتكرر كل ساعة، ونتائج السنة كلها تعيد ما حُفظ من قبل
+        fresh = query in self.settings.get("fresh_queries", ())
+        url = engine.get("fresh_url", engine["url"]) if fresh else engine["url"]
+        driver.get(url.format(query=quote_plus(query)))
         known = ", ".join(engine[key] for key in ("result", "no_results", "challenge"))
         try:
             WebDriverWait(driver, RENDER_WAIT).until(

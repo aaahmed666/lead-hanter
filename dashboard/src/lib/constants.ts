@@ -9,4 +9,4 @@ export const TODAY_SIZE = 10;
 export const TODAY_MAX_AGE = 30;
 export const REMIND_AFTER_DAYS = 2;
 /** 0 means again as soon as the last one ends. */
-export const SEARCH_EVERY_HOURS = [0, 3, 6, 12, 24] as const;
+export const SEARCH_EVERY_HOURS = [0, 1, 3, 6, 12, 24] as const;

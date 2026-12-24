@@ -185,6 +185,7 @@ def main(argv: list[str] | None = None) -> int:
         config["search_engine"]["interactive"] = args.interactive
         last_success = successful_runs()
         recheck = hourly_due(config, last_success)
+        config["search_engine"]["fresh_queries"] = config["search_queries"]
         config["search_queries"] = plan_queries(config, last_success)
         secrets = load_secrets()
         runs: list[QueryRun] = []

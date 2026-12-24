@@ -51,17 +51,12 @@ telegram_groups:
   - KSUStudents
   - KingKhalidUniversityGroup
 
+# كل صيغة هنا أعادت نتيجة مناسبة على الأقل في اختبار 24 ديسمبر 2026 (آخر شهر).
 search_queries:
   - 'site:x.com ابي احد يساعدني في مشروع التخرج'
-  - 'site:x.com احد يعرف مبرمج مشروع تخرج'
   - 'site:x.com ابي شريك مشروع تخرج جامعة'
   - 'site:x.com وش اسوي مشروع التخرج ساعدوني'
-  - 'site:x.com محتاجة مساعدة بحث تخرج استبيان'
   - 'site:facebook.com ابي احد يساعدني مشروع تخرج السعودية'
-  - 'site:reddit.com محتاج مساعدة مشروع تخرج السعودية'
-  - 'site:threads.com ابي مساعدة مشروع تخرج'
-  - 'site:tiktok.com ابي فكرة مشروع تخرج ساعدوني'
-  - 'site:t.me محتاج مساعدة مشروع تخرج جامعة'
   - 'site:youtube.com احد يساعدني مشروع تخرج'
   - 'site:x.com ابي فكرة مشروع تخرج'
   - 'site:x.com محتاجة مساعدة مشروع التخرج'
@@ -69,26 +64,47 @@ search_queries:
   - 'site:tiktok.com "مشروع تخرج"'
   - 'site:instagram.com "مشروع تخرج"'
   - 'site:facebook.com "مشروع تخرج" جامعة'
-  - 'site:linkedin.com "مشروع تخرج"'
   - 'site:x.com "مشروع تخرج" احتاج ردود استبيان'
   - 'site:x.com ابي احد يسوي مشروع تخرج'
   - 'site:x.com "بحث التخرج" احتاج مساعدتكم'
-  - 'site:x.com ابي احد تحليل احصائي SPSS'
   - 'site:x.com رسالة ماجستير احتاج مساعدة استبيان'
   - 'site:x.com رسالة دكتوراه احتاج محكمين استبانة'
   - 'site:x.com عطوني افكار مشروع تخرج حاسب'
-  - 'site:t.me ابي احد يسوي مشروع تخرج'
-  - 'site:t.me عندي بحث تخرج احتاج مشاركين استبيان'
-  - 'site:t.me تعرفون احد يسوي بحث'
-  - 'site:t.me رسالة ماجستير احتاج مساعدة'
-  - 'site:tiktok.com محتاجة مساعدة مشروع تخرج جامعة'
-  - 'site:tiktok.com وش اسوي مشروع تخرج'
-  - 'site:reddit.com graduation project help Saudi university'
-  - 'site:reddit.com مشروع تخرج جامعة الملك'
+  - 'site:x.com ابغى احد يسوي لي "مشروع تخرج"'
+  - 'site:x.com ابي احد يشرح لي "مشروع التخرج"'
+  - 'site:tiktok.com ابغى احد يسوي "مشروع تخرج"'
+  - 'site:x.com "مشروع التخرج" تكفون'
+  - 'site:x.com tellonym "مشروع تخرج"'
+  - 'site:x.com "مشروع التخرج" ساعدوني'
+  - 'site:x.com "مشروع التخرج" ابي مساعدة'
+  - 'site:x.com "مشروع تخرج" يسوي لي'
+  - 'site:x.com "تحليل احصائي" ابي'
+  - 'site:threads.com "مشروع التخرج"'
+  - 'site:tiktok.com "مشروع التخرج" ساعدوني'
+  - 'site:instagram.com "مشروع التخرج" ابي'
+  - 'site:reddit.com "مشروع التخرج"'
+  - 'site:threads.com "مشروع تخرج"'
+  - 'site:threads.com "بحث التخرج"'
+  - 'site:threads.com "مشروع التخرج" ساعدوني'
+  - 'site:instagram.com "بحث التخرج" استبيان'
+  - 'site:facebook.com/groups "مشروع تخرج" السعودية'
+  - 'site:facebook.com/groups "مشروع التخرج" محتاج مساعدة'
+  - 'site:facebook.com/groups "استبيان" طلاب السعودية'
+  - 'site:snapchat.com "مشروع تخرج"'
+  - 'site:snapchat.com "مشروع التخرج"'
+  - 'site:discord.com "مشروع تخرج"'
+  - 'site:youtube.com "مشروع تخرج" السعودية'
+  - 'site:tiktok.com "بحث التخرج"'
+  - 'site:tiktok.com "مشروع تخرج" جامعة الملك'
+  - 'site:threads.com تكفون "مشروع التخرج"'
+  - 'site:discord.com "مشروع التخرج"'
+  - 'site:instagram.com "استبيان" طلاب جامعة'
+  - 'site:youtube.com "مشروع التخرج" جامعة الملك'
+  - 'site:linkedin.com "مشروع تخرج"'
 
 # التغطية: كل موضوع مع كل جامعة على كل مجموعة منصات، بالدور.
 # يبدأ كل تشغيل بما لم يُبحث عنه بعد، ثم بالأقدم.
-coverage_queries_per_run: 20
+coverage_queries_per_run: 5
 
 # منصات المجموعة الواحدة تُطلب في بحث واحد لتقليل ظهور CAPTCHA.
 platform_groups:
@@ -206,6 +222,7 @@ search_engine:
   engines:
     - name: duckduckgo      # df=y: آخر سنة
       url: "https://html.duckduckgo.com/html/?df=y&q={query}"
+      fresh_url: "https://html.duckduckgo.com/html/?df=m&q={query}"  # للصيغ الثابتة: آخر شهر
       result: ".result:not(.result--ad)"
       title: "a.result__a"
       snippet: ".result__snippet"

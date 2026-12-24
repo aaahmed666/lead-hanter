@@ -113,7 +113,7 @@ describe("automation", () => {
       auto_search: true,
       every_hours: 3,
     });
-    expect((await put({ auto_search: true, every_hours: 1 })).status).toBe(422);
+    expect((await put({ auto_search: true, every_hours: 2 })).status).toBe(422);
   });
   it("searches when due, once per interval, even across a restart", async () => {
     fakePython("echo run >> runs");
@@ -126,6 +126,9 @@ describe("automation", () => {
     delete (globalThis as { leadHunterRun?: unknown }).leadHunterRun;
     expect(isSearchDue(start + 2.9 * 3_600_000)).toBe(false);
     expect(isSearchDue(start + 3 * 3_600_000)).toBe(true);
+    await put({ auto_search: true, every_hours: 1 });
+    expect(isSearchDue(start + 0.9 * 3_600_000)).toBe(false);
+    expect(isSearchDue(start + 3_600_000)).toBe(true);
   });
   it.each([
     ["starts again as soon as a search ends", "exit 0", 0],

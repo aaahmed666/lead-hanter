@@ -104,3 +104,22 @@ def test_club_profiles_and_old_posts_kept_on_x(config):
 
 def test_club_is_not_alerted(config):
     assert evaluate(Lead("x", CLUB, "https://x.com/a_club"), config).score < config["min_score"]
+
+
+def test_fixed_phrases_look_at_the_last_month_only(config):
+    collector = SearchEngineCollector(config, Secrets())
+    collector.settings["fresh_queries"] = ["fixed"]
+    opened = []
+
+    class Stop(Exception):
+        pass
+
+    class Driver:
+        def get(self, url):
+            opened.append(url)
+            raise Stop
+
+    for query in ("fixed", "university"):
+        with pytest.raises(Stop):
+            collector._search(Driver(), config["search_engine"]["engines"][0], query)
+    assert ["df=m" in url for url in opened] == [True, False]
