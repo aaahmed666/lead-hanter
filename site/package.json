@@ -2,6 +2,7 @@
   "name": "lead-hunter-site",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@10.33.4",
   "engines": {
     "node": ">=22.13"
   },
@@ -27,6 +28,7 @@
   },
   "dependencies": {
     "@fontsource-variable/readex-pro": "^5.3.1",
+    "@netlify/blobs": "^11.1.15",
     "next": "^15.5.31",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

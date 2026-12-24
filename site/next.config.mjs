@@ -10,8 +10,15 @@ const CSP = [
   "form-action 'self'",
 ].join("; ");
 
+const isNetlify = Boolean(process.env.NETLIFY);
+
 /** @type {import("next").NextConfig} */
 export default {
+  env: {
+    SITE_HOST: isNetlify ? "netlify" : "own",
+    // Netlify gives the site's own address to the build, so it does not have to be typed in.
+    NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL || (isNetlify ? process.env.URL : "") || "",
+  },
   poweredByHeader: false,
   outputFileTracingRoot: import.meta.dirname,
   async headers() {

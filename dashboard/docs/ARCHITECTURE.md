@@ -5,7 +5,7 @@ browser -> src/app/(leads|search|today|pipeline|report)/page.tsx -> src/views ->
 /api/*  -> src/server -> ../data/leads.db (node:sqlite) and ../config.yaml (yaml, comments kept)
 python main.py -> writes leads, contacts and query_runs, reads config.yaml and feedback
 src/server/python.ts -> python main.py --add | --telegram | --alarm (JSON in, JSON out)
-src/instrumentation.ts -> server/scheduler.ts, once a minute: starts a due search, collects requests from ../site
+src/instrumentation.ts -> server/scheduler.ts, once a minute: starts a due search; every ten minutes: collects requests from ../site
 ```
 
 | Folder              | Job                                                                                 |

@@ -4,7 +4,9 @@ import { pullSiteRequests } from "./siteRequests";
 
 const TICK_MS = 60_000;
 const HOUR_MS = 3_600_000;
-const shared = globalThis as typeof globalThis & { leadHunterTimer?: NodeJS.Timeout };
+/** Each look at the hosted site uses some of its free monthly allowance. */
+const SITE_EVERY_MS = 10 * TICK_MS;
+const shared = globalThis as typeof globalThis & { leadHunterTimer?: NodeJS.Timeout; siteCheckedAt?: number };
 
 export function isSearchDue(now: number): boolean {
   const { auto_search, every_hours, last_auto_at } = readSettings();
@@ -24,6 +26,8 @@ export async function tick(now = Date.now()) {
       console.error("automatic search did not start:", error);
     }
   }
+  if (now - (shared.siteCheckedAt ?? -Infinity) < SITE_EVERY_MS) return;
+  shared.siteCheckedAt = now;
   await pullSiteRequests().catch((error: unknown) => console.error("site requests did not load:", error));
 }
 

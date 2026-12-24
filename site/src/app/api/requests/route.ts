@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   if (!form || Object.keys(checkForm(form)).length) return answer("invalid", 422);
   if (!isAllowed(request)) return answer("too_many", 429);
   try {
-    return saveRequest(form) ? answer("saved", 201) : answer("unavailable", 503);
+    return (await saveRequest(form)) ? answer("saved", 201) : answer("unavailable", 503);
   } catch (error) {
     console.error("request not saved:", error instanceof Error ? error.message : "unknown");
     return answer("unavailable", 503);

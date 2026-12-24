@@ -1,0 +1,6 @@
+# ينشر الموقع العام فقط (site). اللوحة وأداة البحث تبقيان على جهازك.
+# القيم السرية توضع في إعدادات Netlify، لا هنا.
+[build]
+  base = "site"
+  command = "pnpm build"
+  publish = ".next"

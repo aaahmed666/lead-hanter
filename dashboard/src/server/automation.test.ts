@@ -178,6 +178,17 @@ describe("requests from the public site", () => {
     expect((await pull())[0]).toBe(500);
     expect(calls).toHaveLength(1);
   });
+  it("looks at the site on its own every ten minutes, not every minute", async () => {
+    await openSite();
+    fakePython(`cat > stdin; ${ANSWER}`);
+    const looks = () => calls.filter((call) => call.startsWith("GET")).length;
+    const start = Date.now() + 1e9;
+    await tick(start);
+    await tick(start + 60_000);
+    expect(looks()).toBe(1);
+    await tick(start + 600_000);
+    expect(looks()).toBe(2);
+  });
   it("says so when the site refuses, or its address is not safe", async () => {
     await openSite(401);
     expect(await pull()).toEqual([502, { code: "site_unreachable" }]);
