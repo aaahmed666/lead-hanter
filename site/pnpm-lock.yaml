@@ -33,6 +33,9 @@ importers:
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.17.0(jiti@2.7.0))
+      '@netlify/plugin-nextjs':
+        specifier: ^5.16.13
+        version: 5.16.13
       '@playwright/test':
         specifier: ^1.66.1
         version: 1.66.1
@@ -591,6 +594,10 @@ packages:
   '@netlify/otel@7.0.11':
     resolution: {integrity: sha512-GtPsKKHNPBNS+hM9ZfNwwZWb13plZrXTG3UnI6uoftbzqCnCmRDpzG1Bi6S82MljoZQsIzFLkXe4WGOyzTuogg==}
     engines: {node: '>=22.12.0'}
+
+  '@netlify/plugin-nextjs@5.16.13':
+    resolution: {integrity: sha512-qJnqOmaSP+yVrulyqXP/N0xQ2ktj1PFJ2LwrmJM4fb688BuXpCDNiAE/86SSYPA5N4TlRi10NlNEc3cbsSaZtw==}
+    engines: {node: '>=18.0.0'}
 
   '@netlify/runtime-utils@3.2.1':
     resolution: {integrity: sha512-T1wWlCeWKm9BtOeEzX6NIo6E3k2EP6cDuJKSSW9fXtfVh9WRif7BDeSz5Ie521Y6VW7541uyXpULkZCuTGrKGQ==}
@@ -2524,6 +2531,8 @@ snapshots:
       '@opentelemetry/sdk-trace-node': 2.12.0(@opentelemetry/api@1.9.1)
     transitivePeerDependencies:
       - supports-color
+
+  '@netlify/plugin-nextjs@5.16.13': {}
 
   '@netlify/runtime-utils@3.2.1': {}
 

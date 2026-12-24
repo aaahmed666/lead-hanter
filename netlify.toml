@@ -4,3 +4,7 @@
   base = "site"
   command = "pnpm build"
   publish = ".next"
+
+# لازمة: من دونها ينشر Netlify ملفات البناء الخام وتعطي كل الصفحات 404.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
