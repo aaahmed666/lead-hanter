@@ -1,0 +1,23 @@
+# نسخة ثانية من الموقع العام على Render (مجانية). لا تحفظ شيئًا: تمرر كل طلب إلى مخزن نسخة Netlify.
+services:
+  - type: web
+    runtime: node
+    name: darb-altakharruj
+    plan: free
+    region: frankfurt
+    branch: main
+    rootDir: site
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm build
+    startCommand: pnpm exec next start -H 0.0.0.0 -p $PORT
+    healthCheckPath: /robots.txt
+    envVars:
+      - key: NODE_VERSION
+        value: "22.24.0"
+      - key: INBOX_URL
+        value: https://darb-altakharruj.netlify.app/api/inbox
+      # العنوان الأساسي لمحركات البحث، حتى لا تُحسب النسختان موقعين
+      - key: NEXT_PUBLIC_SITE_URL
+        value: https://darb-altakharruj.netlify.app
+      # تُطلب منك مرة واحدة عند الإنشاء: نفس قيمة SITE_TOKEN في Netlify
+      - key: SITE_TOKEN
+        sync: false

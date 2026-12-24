@@ -12,6 +12,8 @@ const digest = (text: string) => createHash("sha256").update(text).digest();
 /** Null when the visitor cannot be told apart from others: counting them together would lock everyone out. */
 function visitorAddress(request: Request): string | null {
   if (ON_NETLIFY()) return request.headers.get("x-nf-client-connection-ip");
+  // Render's front door writes this one over whatever the sender put there.
+  if (process.env.RENDER) return request.headers.get("cf-connecting-ip");
   // The last entry is the one our own proxy added; the earlier ones can be made up by the sender.
   return request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ?? "unknown";
 }

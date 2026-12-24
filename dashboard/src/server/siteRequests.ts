@@ -2,7 +2,8 @@ import { ApiError } from "./http";
 import { readEnv } from "./automation";
 import { addThroughPython, type SiteRequest } from "./python";
 
-const TIMEOUT_MS = 10_000;
+/** A free server that fell asleep needs about a minute to answer. */
+const TIMEOUT_MS = 90_000;
 
 async function callSite(url: string, token: string, init: RequestInit = {}): Promise<Response> {
   const response = await fetch(url, {

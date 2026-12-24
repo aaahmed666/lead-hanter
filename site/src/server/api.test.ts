@@ -5,7 +5,7 @@ import path from "node:path";
 import { setEnvironmentContext } from "@netlify/blobs";
 import { BlobsServer } from "@netlify/blobs/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { DELETE, GET } from "@/app/api/inbox/route";
+import { DELETE, GET, POST as PASS_ON } from "@/app/api/inbox/route";
 import { POST } from "@/app/api/requests/route";
 import { isAllowed, PER_HOUR } from "./guard";
 
@@ -137,4 +137,57 @@ it("limits one address, whatever it puts before the proxy's own entry", async ()
   expect((await post(FORM, { "x-forwarded-for": "8.8.8.8, 9.9.9.9" })).status).toBe(429);
   const later = new Request("https://site.example", { headers: { "x-forwarded-for": "9.9.9.9" } });
   expect(isAllowed(later, Date.now() + 3_600_001)).toBe(true);
+});
+
+it("passes requests on to another copy, and says so when that copy is down", async () => {
+  useHost("own");
+  const kept: unknown[] = [];
+  const upstream = vi.fn(async (_url: string, init: RequestInit) => {
+    expect(new Headers(init.headers).get("authorization")).toBe(`Bearer ${TOKEN}`);
+    if (init.method === "POST") kept.push(JSON.parse(String(init.body)));
+    if (init.method === "DELETE") kept.length = 0;
+    return Response.json({ items: kept });
+  });
+  vi.stubGlobal("fetch", upstream);
+  vi.stubEnv("INBOX_URL", "https://main.example/api/inbox");
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  try {
+    expect((await post(FORM)).status).toBe(201);
+    const [item] = await items();
+    expect(item).toMatchObject({ contact: "0551234567", service: "project" });
+    await DELETE(inbox("DELETE", TOKEN, { id: item.id }));
+    expect(await items()).toEqual([]);
+    upstream.mockResolvedValue(new Response(null, { status: 503 }));
+    expect((await post(FORM)).status).toBe(503);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  }
+});
+
+it("takes a request from another copy only with the token and every field", async () => {
+  useHost("own");
+  const item = {
+    id: "1798117501534-a",
+    created_at: "2026-12-24T10:00:00.000Z",
+    service: "project",
+    specialty: "is",
+    university: "جامعة جدة",
+    text: "أحتاج خطة",
+    contact: "0551234567",
+  };
+  expect((await PASS_ON(inbox("POST", "wrong", item))).status).toBe(401);
+  expect((await PASS_ON(inbox("POST", TOKEN, { ...item, contact: undefined }))).status).toBe(422);
+  expect((await PASS_ON(inbox("POST", TOKEN, { ...item, id: "../x" }))).status).toBe(422);
+  expect((await PASS_ON(inbox("POST", TOKEN, { ...item, extra: 1 }))).status).toBe(201);
+  expect(await items()).toEqual([item]);
+});
+
+it("on Render, counts by the address its front door gives", () => {
+  useHost("own");
+  vi.stubEnv("RENDER", "true");
+  const from = (headers: Record<string, string>) => new Request("https://site.example", { headers });
+  const known = { "cf-connecting-ip": "6.6.6.6", "x-forwarded-for": "1.1.1.1" };
+  for (let i = 0; i < PER_HOUR; i++) expect(isAllowed(from(known))).toBe(true);
+  expect(isAllowed(from({ ...known, "x-forwarded-for": "3.3.3.3" }))).toBe(false);
 });
