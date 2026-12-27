@@ -6,9 +6,12 @@ from pathlib import Path
 from dotenv import set_key
 
 from .config import ROOT, Secrets
+from .db import LeadStore
 from .http import RequestFailed, request_json
+from .notifier import send_digest
 
 ENV_PATH = ROOT / ".env"
+MAX_TEXT = 3900
 TOKEN_RE = re.compile(r"\d{6,12}:[\w-]{30,50}")
 WELCOME = "تم الربط. ستصلك هنا الطلبات القوية فور أن تجدها الأداة."
 TEST = "رسالة تجربة: التنبيهات تعمل."
@@ -63,13 +66,37 @@ def send_test(secrets: Secrets) -> dict:
     return {"sent": True}
 
 
-def run(data: dict, secrets: Secrets, path: Path = ENV_PATH) -> dict:
+def send_daily(data: dict, secrets: Secrets, store: LeadStore) -> dict:
+    """ملخص كتبته اللوحة، ثم الطلبات التي تنتظر ردًا ولم تصل كرسالة بأزرار من قبل."""
+    if not secrets.telegram_bot_token or not secrets.telegram_chat_id:
+        raise SetupError("telegram_not_ready")
+    if text := str(data.get("text", ""))[:MAX_TEXT]:
+        _call(secrets.telegram_bot_token, "sendMessage", chat_id=secrets.telegram_chat_id, text=text,
+              link_preview_options={"is_disabled": True})
+    found = [store.get(str(lead_id)) for lead_id in data.get("leads") or [] if not store.has_card(str(lead_id))]
+    return {"sent": True, "cards": send_digest([one[0] for one in found if one], secrets, store)}
+
+
+def tell_owner(data: dict, secrets: Secrets) -> dict:
+    """للمالك وحده: فيها روابط دخول."""
+    if not secrets.telegram_bot_token or not secrets.telegram_owner_chat_id:
+        raise SetupError("telegram_not_ready")
+    _call(secrets.telegram_bot_token, "sendMessage", chat_id=secrets.telegram_owner_chat_id,
+          text=str(data.get("text", ""))[:MAX_TEXT], link_preview_options={"is_disabled": True})
+    return {"sent": True}
+
+
+def run(data: dict, secrets: Secrets, path: Path = ENV_PATH, store: LeadStore | None = None) -> dict:
     try:
         step = data.get("step")
         if step == "token":
             return save_token(str(data.get("token", "")), path)
         if step == "start":
             return link_chat(str(data.get("code", "")), secrets, path)
+        if step == "daily" and store:
+            return send_daily(data, secrets, store)
+        if step == "owner":
+            return tell_owner(data, secrets)
         return send_test(secrets)
     except SetupError as exc:
         return {"error": str(exc)}

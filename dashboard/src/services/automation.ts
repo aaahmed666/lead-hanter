@@ -19,7 +19,7 @@ export function useTelegramStep() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (step: TelegramStep) =>
-      api<{ bot?: string; code?: string }>("/telegram", { method: "POST", body: step }),
+      api<{ bot?: string; code?: string; cards?: number }>("/telegram", { method: "POST", body: step }),
     onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.automation }),
   });
 }

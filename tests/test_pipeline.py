@@ -88,17 +88,15 @@ def test_failed_send_is_retried_next_run(config, paths, monkeypatch):
     monkeypatch.setattr(notifier, "request_json", down)
     leads = [Lead("youtube", QUESTION, "u", score=9)]
     main.save_and_notify(leads, config, SECRETS)
-    monkeypatch.setattr(notifier, "request_json", lambda *a, **k: sent.append(k["json"]["text"]))
+    monkeypatch.setattr(notifier, "request_json", lambda *a, **k: sent.append(k["json"]["text"]) or {})
     main.save_and_notify(leads, config, SECRETS)
     main.save_and_notify(leads, config, SECRETS)
     assert len(sent) == 1
 
 
 def test_messages_stay_under_telegram_limit():
-    leads = [Lead("x", f"{i} " + "😀" * 900, "https://e.com/" + "a" * 200) for i in range(10)]
-    messages = notifier.build_messages(leads)
-    assert sum(len(included) for _, included in messages) == 10
-    assert all(len(text.encode("utf-16-le")) // 2 < 4000 for text, _ in messages)
+    text = notifier.card_text(Lead("x", "😀<" * 2000, "https://e.com/", specialty="health"))
+    assert "رد مقترح" in text and len(text.encode("utf-16-le")) // 2 < 4000
 
 
 def test_retry_backoff_then_success(monkeypatch):

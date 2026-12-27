@@ -19,7 +19,7 @@ BUNDLE = "handoff.zip"
 INCOMING = "incoming.zip"
 BACKUP = "before-handoff"
 DB, CONFIG, SETTINGS, MANIFEST = "leads.db", "config.yaml", "settings.json", "manifest.json"
-OPTIONAL = ("tasks.json", "groups.md")
+OPTIONAL = ("tasks.json", "groups.md", "lessons.md")
 MAX_BYTES = 300_000_000
 
 

@@ -26,14 +26,14 @@ def _reason(response: requests.Response) -> str:
     return str(body.get("description", "unknown")) if isinstance(body, dict) else "unknown"
 
 
-def request_json(method: str, url: str, **kwargs) -> dict:
+def request_json(method: str, url: str, *, timeout: float = TIMEOUT, **kwargs) -> dict:
     """3 إعادات بعد المحاولة الأولى بانتظار 1 ثم 2 ثم 4 ثوان، للأخطاء المؤقتة فقط."""
     failure = RequestFailed(None, "no attempt")
     for attempt in range(RETRIES + 1):
         if attempt:
             time.sleep(2 ** (attempt - 1))
         try:
-            response = requests.request(method, url, timeout=TIMEOUT, **kwargs)
+            response = requests.request(method, url, timeout=timeout, **kwargs)
             if response.ok:
                 return response.json()
         except (requests.RequestException, ValueError) as exc:

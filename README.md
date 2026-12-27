@@ -18,7 +18,7 @@
 |---|---|---|
 | تشغيل اللوحة والبحث | `start-mac.command` | `start-windows.cmd` |
 | رابط للموبايل أو لزميل | `share-mac.command` | `share-windows.cmd` |
-| التشغيل مع فتح الجهاز | | `autostart-windows.cmd` (وللإلغاء: `autostart-windows.cmd off`) |
+| التشغيل مع فتح الجهاز | `autostart-mac.command` (وللإلغاء: `autostart-mac.command off`). يراقب اللوحة ورابطها كل دقيقة ويعيد ما توقف | `autostart-windows.cmd` (وللإلغاء: `autostart-windows.cmd off`) |
 
 يحتاج الجهاز إلى Node 22 وPython 3.12 وChrome، وإلى `cloudflared` للرابط. الباقي يُثبَّت وحده أول مرة. امنع الجهاز من السكون ما دام يبحث.
 

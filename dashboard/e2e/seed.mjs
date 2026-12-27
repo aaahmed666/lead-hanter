@@ -94,4 +94,14 @@ db.prepare("INSERT INTO query_runs VALUES (1, ?, 'search_engine', ?, 'ok', 0, 0,
   daysAgo(1),
   'site:tiktok.com "مشروع تخرج"',
 );
+db.exec(`CREATE TABLE providers (id TEXT PRIMARY KEY, platform TEXT NOT NULL, text TEXT NOT NULL, url TEXT NOT NULL,
+  published_at TEXT, collected_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', task TEXT, asked_at TEXT,
+  asked_by TEXT, reminded_at TEXT, price REAL, days REAL, note TEXT)`);
+for (const project of ["desktop", "mobile"])
+  db.prepare("INSERT INTO providers (id, platform, text, url, collected_at) VALUES (?, 'x', ?, ?, ?)").run(
+    `ask-${project}`,
+    `تصميم بوربوينت ${project}`,
+    `https://x.com/b/status/${project}`,
+    daysAgo(0),
+  );
 db.close();

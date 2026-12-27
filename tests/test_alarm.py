@@ -128,7 +128,7 @@ def test_alarm_goes_quiet_once_the_user_is_there(front_from, input_at, stopped_a
 
 def test_captcha_message_goes_to_the_owner_or_the_group(monkeypatch):
     sent = []
-    monkeypatch.setattr("src.notifier.request_json", lambda *args, **kwargs: sent.append(kwargs["json"]))
+    monkeypatch.setattr("src.notifier.request_json", lambda *args, **kwargs: sent.append(kwargs["json"]) or {})
     report_captcha(10, Secrets())
     assert not sent
     report_captcha(10, Secrets(telegram_bot_token="t", telegram_chat_id="42"))

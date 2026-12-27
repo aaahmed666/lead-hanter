@@ -7,6 +7,7 @@ export const queryKeys = {
   today: ["leads", "today"] as const,
   pipeline: ["leads", "pipeline"] as const,
   report: (period: ReportPeriod) => ["leads", "report", period] as const,
+  prices: ["prices"] as const,
   tasks: ["tasks"] as const,
   team: ["team"] as const,
   handoff: ["handoff"] as const,

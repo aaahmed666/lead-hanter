@@ -10,6 +10,15 @@ export const LIMITS = {
   TASK: 200,
   TASKS: 50,
 } as const;
+/** New providers written to in a day. More looks like spam to the platforms. */
+export const ASKS_PER_DAY = 10;
+export const MIN_QUOTES = 5;
+export const COMPANY_SHARE = 0.35;
+export const MAX_PRICE = 100_000;
+export const MAX_TASK_DAYS = 365;
+/** The Saudi hour of the Telegram summary, and how many waiting requests go with it. */
+export const SUMMARY_HOUR = 21;
+export const SUMMARY_CARDS = 10;
 export const COOKIES = { LANG: "lh-lang", THEME: "lh-theme" } as const;
 export const DAY_MS = 86_400_000;
 export const TASK_HISTORY_DAYS = 60;

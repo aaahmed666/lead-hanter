@@ -1,6 +1,6 @@
 import type { Lead } from "@/types";
 import { xPostId } from "./embed";
-import { DRAFTS, OPENERS, SPECIALTY_TIPS, type DraftTopic, type ReplyKind } from "./replyDrafts";
+import { DRAFTS, openWith, SPECIALTY_TIPS, type DraftTopic, type ReplyKind } from "./replyDrafts";
 import { httpsUrl } from "./url";
 
 export type { ReplyKind };
@@ -24,7 +24,7 @@ export function draftsFor(lead: Topical, kind: ReplyKind): string[] {
     topic === "club" || topic === "data" || topic === "respondents"
       ? undefined
       : SPECIALTY_TIPS[lead.specialty ?? ""];
-  return tip ? [OPENERS[kind](tip), ...DRAFTS[topic][kind]] : DRAFTS[topic][kind];
+  return tip ? [openWith(kind, tip), ...DRAFTS[topic][kind]] : DRAFTS[topic][kind];
 }
 
 /** Where the user sends the text by hand. X opens its reply box with the text already in it. */

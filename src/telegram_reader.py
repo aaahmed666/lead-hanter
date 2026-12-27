@@ -4,8 +4,6 @@ import getpass
 import logging
 import os
 import re
-import stat
-import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -19,8 +17,9 @@ from .db import LeadStore
 from .matching import contains_any
 from .models import Lead
 from .notifier import send_digest
+from .providers import offers_in
 from .scoring import evaluate, is_club, is_excluded, is_relevant
-from .single import only_one
+from .single import only_one, when_dashboard_stops
 
 log = logging.getLogger(__name__)
 SESSION = ROOT / "data" / "telegram"  # يضيف Telethon اللاحقة .session
@@ -70,6 +69,21 @@ def to_lead(chat, message, config: dict) -> Lead | None:
     return None if lead.intent == "mention" else lead
 
 
+def to_offer(chat, message) -> list[Lead]:
+    """إعلان خدمة في الجروب، بلا اسم صاحبه ولا رقمه."""
+    text = message.message or ""
+    return [Lead("telegram", text, message_url(chat, message.id), message.date.isoformat(timespec="seconds"),
+                 query=SOURCE)] if text else []
+
+
+def save_offers(offers: list[tuple[str, Lead]], db_path: Path, csv_path: Path) -> None:
+    store = LeadStore(db_path, csv_path)
+    try:
+        store.save_providers(offers)
+    finally:
+        store.close()
+
+
 def deserves_alert(lead: Lead, config: dict) -> bool:
     if lead.service == "respondents" or lead.country not in (None, "sa"):
         return False
@@ -96,6 +110,9 @@ class Reader:
     async def handle(self, chat, message) -> bool:
         lead = to_lead(chat, message, self.config)
         if not lead:
+            if offers := offers_in(to_offer(chat, message), self.config):
+                async with self._saving:
+                    await asyncio.to_thread(save_offers, offers, *self._save_args[2:])
             return False
         async with self._saving:  # الإرسال يأخذ وقتًا، ولا يجب أن يوقف استقبال الرسائل
             return await asyncio.to_thread(save, lead, *self._save_args)
@@ -126,24 +143,6 @@ class Reader:
         log.info("telegram: يقرأ %d جروب، و%d طلب جديد من آخر %d ساعة", groups, added, settings["catch_up_hours"])
 
 
-def _when_dashboard_stops(stop) -> None:
-    """اللوحة تمسك الطرف الآخر من stdin؛ إذا توقفت أو أغلقته يتوقف القارئ. من الطرفية لا ينتظر شيئًا."""
-    try:
-        if stat.S_ISCHR(os.fstat(0).st_mode):
-            return
-    except OSError:
-        return
-
-    def watch() -> None:
-        try:
-            while os.read(0, 1024):
-                pass
-        except OSError:
-            pass
-        stop()
-    threading.Thread(target=watch, daemon=True).start()
-
-
 def _credentials(secrets: Secrets) -> tuple[int, str]:
     if not secrets.telegram_api_id.isdigit() or not secrets.telegram_api_hash:
         raise NotReady("سجّل دخول تيليجرام أولًا: python main.py --telegram-login")
@@ -170,7 +169,7 @@ async def _listen(config: dict, secrets: Secrets, db_path: Path, csv_path: Path)
                 loop.call_soon_threadsafe(stopped.set)
             except RuntimeError:  # انتهى القارئ قبلها
                 pass
-        _when_dashboard_stops(stop)
+        when_dashboard_stops(stop)
         working = asyncio.create_task(_read_all(reader, client))
         stopping = asyncio.create_task(stopped.wait())
         await asyncio.wait({working, stopping}, return_when=asyncio.FIRST_COMPLETED)

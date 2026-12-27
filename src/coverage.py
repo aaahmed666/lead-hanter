@@ -1,5 +1,5 @@
 """توزيع البحث على الجامعات والمواضيع والمنصات بالدور بين مرات التشغيل."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from .platforms import every
 
@@ -18,6 +18,12 @@ def due_fixed(config: dict, last_success: dict[str, str]) -> list[str]:
     now = datetime.now(timezone.utc)
     return [query for query in config["search_queries"]
             if last_success.get(query, "") < (now - every(config, query)).isoformat()]
+
+
+def due_providers(config: dict, last_success: dict[str, str]) -> list[str]:
+    """إعلانات مقدمي الخدمة لا تتغير كل ساعة: مرة في اليوم تكفي."""
+    since = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    return [query for query in config.get("provider_queries") or [] if last_success.get(query, "") < since]
 
 
 def hourly_due(config: dict, last_success: dict[str, str]) -> bool:

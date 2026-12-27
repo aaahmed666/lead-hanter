@@ -4,7 +4,7 @@ This file is read by Codex, by Claude Code (through `CLAUDE.md`) and by most oth
 
 ## Project
 
-- **What it is:** a local dashboard, for its owner and the few people they add, over the `lead-hunter` Python tool. It shows collected student requests by post date, records the user's ratings and notes, edits what the tool searches for, runs the search on a schedule and follows each student through stages. It drafts replies for the user to copy; it never replies, messages or posts to a student. The only message sent is the Telegram alert to the user.
+- **What it is:** a local dashboard, for its owner and the few people they add, over the `lead-hunter` Python tool. It shows collected student requests by post date, records the user's ratings and notes, edits what the tool searches for, runs the search on a schedule and follows each student through stages. It drafts replies for the user to copy; it never replies, messages or posts to a student or to a provider. Telegram messages go only to the team's group and to the owner.
 - **Stack:** Next.js 15 App Router, React 19, TypeScript strict, Tailwind CSS v4, TanStack Query v5, i18next, `node:sqlite`, `yaml`, Vitest and Playwright.
 - **Package manager:** pnpm. **Node:** see `.nvmrc`.
 - **Architecture:** `docs/ARCHITECTURE.md`. Read it before a change that adds a folder, a route or a dependency.
@@ -63,7 +63,7 @@ After the user's review, apply the requested changes, then run `learn-from-revie
   - Browser tests: Playwright in `e2e/`.
   - New logic gets a test that fails when the logic breaks.
 - **Server or client.** Whoever sits at the machine is the owner and needs no sign-in. Others come through `pnpm share` with a personal link (`src/server/team.ts`). Views are client components that read `/api/*` through TanStack Query. Only `src/server` touches files. Every route goes through `handle` or, for settings, keys and deletion, `handleOwner` (`src/server/http.ts`).
-- **Python owns the data.** `../src/db.py` creates and migrates the tables. This app writes only `status`, `stage_at`, `assignee`, `feedback` and `note` on a lead, the three phrase lists in `../config.yaml` `../data/settings.json`, `../data/tasks.json` and `../data/team.json`, and it deletes a contact when the user asks. New leads and the Telegram values in `../.env` go through `main.py` (`src/server/python.ts`).
+- **Python owns the data.** `../src/db.py` creates and migrates the tables. This app writes only `status`, `stage_at`, `assignee`, `feedback` and `note` on a lead, the three phrase lists in `../config.yaml` `../data/settings.json`, `../data/tasks.json` and `../data/team.json`, everything after `collected_at` on a provider, and it deletes a contact when the user asks. The Telegram buttons (`../src/bot.py`) write the same lead columns as this app. New leads and the Telegram values in `../.env` go through `main.py` (`src/server/python.ts`).
 - **Format.** Prettier. `node scripts/format-changed.mjs` checks only the files you touched, and `--write` fixes them. A legacy file you edit gets formatted whole. Leave files you did not touch alone.
 - **Secrets.** Never commit `.env*`, tokens or credentials. Pass credentials through environment variables.
 - **Git.** Ask before committing or pushing. Never skip hooks. Commit messages say what changed and why. No `Co-authored-by` trailer.

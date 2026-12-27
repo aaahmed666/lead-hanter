@@ -1,6 +1,6 @@
 "use client";
 
-import { Send } from "lucide-react";
+import { ClipboardList, Send } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -10,25 +10,24 @@ import { useTelegramStep } from "@/services/automation";
 
 const BOT_FATHER = "https://t.me/BotFather";
 
-function TestButton() {
+function SendNow({ step }: { step: "test" | "summary" }) {
   const { t } = useTranslation();
-  const test = useTelegramStep();
+  const send = useTelegramStep();
   return (
     <Button
-      icon={<Send />}
-      loading={test.isPending}
-      className="self-start"
+      icon={step === "test" ? <Send /> : <ClipboardList />}
+      loading={send.isPending}
       onClick={() =>
-        test.mutate(
-          { step: "test" },
+        send.mutate(
+          { step },
           {
-            onSuccess: () => toast(t("telegram.testSent")),
+            onSuccess: () => toast(t(`telegram.${step}Sent`)),
             onError: (error) => toast.error(t(errorKey(error))),
           },
         )
       }
     >
-      {t("telegram.test")}
+      {t(`telegram.${step}`)}
     </Button>
   );
 }
@@ -68,7 +67,13 @@ export function TelegramSetup({ ready }: { ready: boolean }) {
     }
   };
 
-  if (ready && !link) return <TestButton />;
+  if (ready && !link)
+    return (
+      <div className="flex flex-wrap gap-2">
+        <SendNow step="summary" />
+        <SendNow step="test" />
+      </div>
+    );
   const message = error && (
     <p id={`${id}-error`} role="alert" className="text-warn">
       {error}

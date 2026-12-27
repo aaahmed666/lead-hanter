@@ -110,6 +110,13 @@ export function updateLead(id: string, patch: LeadPatch, { name, owner }: Viewer
 
 type RunRow = NonNullable<QueryStats["last_run"]> & { query: string };
 
+/** The last time a search engine answered. */
+export const lastSearchAt = (): string | null =>
+  withDb<string | null>(null, true, (db) => {
+    const row = db.prepare("SELECT MAX(run_at) AS at FROM query_runs WHERE status = 'ok'").get();
+    return typeof row?.at === "string" ? row.at : null;
+  });
+
 /** Every phrase a search engine has answered, with what it found on topic so far. */
 export const answeredQueries = (): { query: string; relevant: number }[] =>
   withDb<{ query: string; relevant: number }[]>([], true, (db) =>

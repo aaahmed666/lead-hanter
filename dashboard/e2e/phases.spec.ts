@@ -154,3 +154,19 @@ test("an added task is ticked, stays after a reload, and is deleted", async ({ p
   await page.getByRole("button", { name: `Delete: ${title}` }).click();
   await expect(page.getByRole("checkbox", { name: title })).toHaveCount(0);
 });
+
+test("a provider is asked by hand, and the pasted answer becomes a price", async ({ page }, info) => {
+  await open(page, "/prices");
+  const row = page.locator("li", { hasText: `تصميم بوربوينت ${screen(info)}` });
+  await expect(row.getByRole("radio", { name: "PowerPoint deck" })).toBeChecked();
+  await expect(row.getByRole("link", { name: "Copy and open the ad" })).toHaveAttribute("href", /x\.com/);
+  await row.getByRole("button", { name: "I sent it" }).click();
+  await row.getByRole("button", { name: "Save price" }).click();
+  await expect(row.getByRole("alert")).toBeVisible();
+  await row.getByLabel("The provider's answer").fill("السعر ٢٥٠ ريال خلال 3 ايام");
+  await expect(row.getByLabel("Price in riyals")).toHaveValue("250");
+  await expect(row.getByLabel("Days")).toHaveValue("3");
+  await row.getByRole("button", { name: "Save price" }).click();
+  await expect(row).toHaveCount(0);
+  await expect(page.getByRole("row", { name: /PowerPoint deck/ })).toContainText("SAR 250");
+});

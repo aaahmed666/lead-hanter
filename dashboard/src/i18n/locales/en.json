@@ -11,7 +11,8 @@
     "today": "Today",
     "pipeline": "Follow-up",
     "report": "Report",
-    "tasks": "Tasks"
+    "tasks": "Tasks",
+    "prices": "Prices"
   },
   "prefs": {
     "language": "العربية",
@@ -64,7 +65,10 @@
     "handoff_invalid": "This is not a valid file. Download it again from the other machine.",
     "handoff_old": "This file is older than the last move from this machine. Download the latest from the other one.",
     "handoff_active": "This machine is working and has requests. Move its work first, then open the file.",
-    "handoff_failed": "The move did not finish, and nothing changed. Details are in logs/app.log."
+    "handoff_failed": "The move did not finish, and nothing changed. Details are in logs/app.log.",
+    "invalid_price": "Write the price as a number above zero, and the days as a number or leave them empty.",
+    "provider_not_found": "This provider is no longer there.",
+    "provider_taken": "Your colleague asked this provider before you."
   },
   "leads": {
     "title": "What students posted",
@@ -452,6 +456,12 @@
       "running": "Running",
       "stopped": "Stopped, starts again within a minute",
       "signed_out": "Needs you to sign in once from the terminal"
+    },
+    "bot": "Telegram buttons and student messages",
+    "botState": {
+      "running": "Running",
+      "stopped": "Stopped, starts again within a minute",
+      "signed_out": "Telegram refused the token"
     }
   },
   "handoff": {
@@ -477,7 +487,9 @@
     "confirm": "Confirm link",
     "linked": "Linked. A message is waiting in Telegram",
     "test": "Send a test message",
-    "testSent": "Test message sent"
+    "testSent": "Test message sent",
+    "summary": "Send the summary now",
+    "summarySent": "The summary and the requests are in Telegram"
   },
   "team": {
     "title": "Who works with you",
@@ -530,5 +542,45 @@
       "review": "Review",
       "custom": "Added"
     }
+  },
+  "prices": {
+    "title": "Prices",
+    "intro": "Ask the people who advertise the service, record what they answer, and see what to charge. The tool never sends: copy the message and send it yourself.",
+    "tableTitle": "Price of each task",
+    "tableHint_one": "Our price shows after {{formatted}} answer, with 35% for the company.",
+    "tableHint_other": "Our price shows after {{formatted}} answers, with 35% for the company.",
+    "taskName": "Task",
+    "quotes": "Answers",
+    "cost": "Cost",
+    "ours": "Our price",
+    "none": "None",
+    "riyals": "SAR {{amount}}",
+    "task": {
+      "A": "Survey analysis",
+      "B": "PowerPoint deck",
+      "C": "Thesis formatting",
+      "D": "Proofreading",
+      "E": "Statistics session",
+      "F": "Code session"
+    },
+    "askTitle": "Ask today",
+    "askHint": "{{left}} messages left today, from {{total}} new providers.",
+    "askEmpty": "No new providers. The search collects them once a day from every platform.",
+    "askDone": "You reached today's limit. More messages could get your account restricted.",
+    "askAbout": "Ask about",
+    "copyAndOpen": "Copy and open the ad",
+    "copied": "Message copied",
+    "asked": "I sent it",
+    "notSuitable": "Not for us",
+    "dueTitle": "Remind them once",
+    "dueHint": "No answer for two days. After this reminder we do not write to them again.",
+    "reminded": "I reminded them",
+    "waitingTitle": "Waiting for a price",
+    "waitingHint": "Paste the answer, and the price and days are read from it.",
+    "answer": "The provider's answer",
+    "price": "Price in riyals",
+    "days": "Days",
+    "savePrice": "Save price",
+    "refused": "Refused or no answer"
   }
 }

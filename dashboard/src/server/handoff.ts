@@ -5,6 +5,7 @@ import { bundlePath, incomingPath } from "./paths";
 import { askPython } from "./python";
 import { readSearchRun } from "./searchRun";
 import { readSettings, writeSettings } from "./settings";
+import { stopBot } from "./telegramBot";
 import { stopReading } from "./telegramReader";
 
 const MAX_FILE = 100_000_000;
@@ -23,7 +24,7 @@ export async function giveWork(now = new Date()): Promise<Handoff> {
   const at = now.toISOString();
   writeSettings({ handed_over_at: at });
   try {
-    await stopReading();
+    await Promise.all([stopReading(), stopBot()]);
     await askPython("--handoff", { step: "export", at }, REFUSALS, "handoff_failed");
   } catch (error) {
     writeSettings({ handed_over_at: null });
@@ -47,7 +48,7 @@ export async function takeWork(request: Request): Promise<Handoff> {
   if (!file.length || file.length > MAX_FILE) throw new ApiError(422, "handoff_invalid");
   writeFileSync(incomingPath(), file, { mode: 0o600 });
   try {
-    await stopReading();
+    await Promise.all([stopReading(), stopBot()]);
     await askPython("--handoff", { step: "import" }, REFUSALS, "handoff_failed");
   } finally {
     rmSync(incomingPath(), { force: true });

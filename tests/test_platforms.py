@@ -59,7 +59,7 @@ def test_an_agent_alerts_before_the_next_one_starts(config, monkeypatch):
     monkeypatch.setattr(main, "drop_unavailable", lambda leads, config: leads)
     monkeypatch.setattr(main, "save_and_notify",
                         lambda leads, *_, **__: events.append(f"alert {leads[0].platform}"))
-    main.run_agents({**config, **SMALL}, Secrets())
+    main.run_agents({**config, **SMALL, "provider_queries": []}, Secrets())
     assert events == [f"search {X}", "alert x", f"search {FB}", "alert facebook", "closed"]
 
 

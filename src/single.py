@@ -1,5 +1,8 @@
 """نسخة واحدة فقط من العمل نفسه، على Mac و Windows."""
+import os
+import stat
 import sys
+import threading
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -23,3 +26,21 @@ def _take(descriptor: int) -> bool:
     except OSError:
         return False
     return True
+
+
+def when_dashboard_stops(stop) -> None:
+    """اللوحة تمسك الطرف الآخر من stdin؛ إذا توقفت أو أغلقته يتوقف العمل. من الطرفية لا ينتظر شيئًا."""
+    try:
+        if stat.S_ISCHR(os.fstat(0).st_mode):
+            return
+    except OSError:
+        return
+
+    def watch() -> None:
+        try:
+            while os.read(0, 1024):
+                pass
+        except OSError:
+            pass
+        stop()
+    threading.Thread(target=watch, daemon=True).start()

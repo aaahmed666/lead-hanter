@@ -11,7 +11,8 @@ COLUMNS = ("id", "platform", "text", "url", "author_hint", "published_at",
            "collected_at", "score", "intent", "status")
 DETAILS = ("service", "university", "specialty", "country")
 DB_COLUMNS = (*COLUMNS, "query", "availability", *DETAILS)
-# أعمدة أضيفت بعد أول إصدار؛ feedback و note و stage_at و assignee تكتبها لوحة التحكم
+# أعمدة أضيفت بعد أول إصدار. ما في DECISION قرار المستخدم، من اللوحة أو من أزرار تيليجرام
+DECISION = ("status", "stage_at", "assignee", "feedback", "note")
 ADDED_COLUMNS = ("query", "availability", "feedback", "note", *DETAILS, "stage_at", "assignee")
 
 # notified_at يضمن عدم ضياع نتيجة إذا فشل الإرسال أو تجاوزت الحد اليومي
@@ -44,6 +45,30 @@ CREATE TABLE IF NOT EXISTS contacts (
     lead_id    TEXT PRIMARY KEY,
     contact    TEXT NOT NULL,
     created_at TEXT NOT NULL
+);
+-- أي رسالة في تيليجرام تخص أي طلب، فيُعرف الطلب من الرد عليها.
+CREATE TABLE IF NOT EXISTS cards (
+    chat_id    TEXT NOT NULL,
+    message_id INTEGER NOT NULL,
+    lead_id    TEXT NOT NULL,
+    PRIMARY KEY (chat_id, message_id)
+);
+-- من يعلن أنه يقدم الخدمة، لسؤاله عن السعر. لوحة التحكم تكتب كل ما بعد collected_at.
+CREATE TABLE IF NOT EXISTS providers (
+    id           TEXT PRIMARY KEY,
+    platform     TEXT NOT NULL,
+    text         TEXT NOT NULL,
+    url          TEXT NOT NULL,
+    published_at TEXT,
+    collected_at TEXT NOT NULL,
+    status       TEXT NOT NULL DEFAULT 'new',
+    task         TEXT,
+    asked_at     TEXT,
+    asked_by     TEXT,
+    reminded_at  TEXT,
+    price        REAL,
+    days         REAL,
+    note         TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_query_runs_query ON query_runs(query, id DESC);
 CREATE INDEX IF NOT EXISTS idx_leads_score ON leads(score DESC);
@@ -162,6 +187,38 @@ class LeadStore:
         with self.conn:
             self.conn.executemany("UPDATE leads SET notified_at = ? WHERE id = ?",
                                   [(utc_now(), lead.id) for lead in leads])
+
+    def get(self, lead_id: str) -> tuple[Lead, dict] | None:
+        """الطلب، وما قرره المستخدم فيه."""
+        row = self.conn.execute("SELECT * FROM leads WHERE id = ?", (lead_id,)).fetchone()
+        return (self._to_lead(row), {c: row[c] for c in DECISION}) if row else None
+
+    def decide(self, lead_id: str, **values: str | None) -> None:
+        if not set(values) <= set(DECISION):
+            raise ValueError("عمود غير معروف")
+        with self.conn:
+            self.conn.execute(f"UPDATE leads SET {', '.join(f'{c} = ?' for c in values)} WHERE id = ?",
+                              [*values.values(), lead_id])
+
+    def save_card(self, chat_id: str, message_id: int, lead_id: str) -> None:
+        with self.conn:
+            self.conn.execute("INSERT OR REPLACE INTO cards VALUES (?, ?, ?)", (str(chat_id), message_id, lead_id))
+
+    def lead_of_card(self, chat_id: str, message_id: int) -> str | None:
+        row = self.conn.execute("SELECT lead_id FROM cards WHERE chat_id = ? AND message_id = ?",
+                                (str(chat_id), message_id)).fetchone()
+        return row["lead_id"] if row else None
+
+    def has_card(self, lead_id: str) -> bool:
+        return self.conn.execute("SELECT 1 FROM cards WHERE lead_id = ?", (lead_id,)).fetchone() is not None
+
+    def save_providers(self, ads: list[tuple[str, Lead]]) -> int:
+        """المعلن مرة واحدة مهما كرر إعلانه."""
+        with self.conn:
+            return sum(self.conn.execute(
+                """INSERT OR IGNORE INTO providers (id, platform, text, url, published_at, collected_at)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (key, ad.platform, ad.text, ad.url, ad.published_at, ad.collected_at)).rowcount for key, ad in ads)
 
     def _append_csv(self, leads: list[Lead]) -> None:
         is_new = not self.csv_path.exists() or self.csv_path.stat().st_size == 0
