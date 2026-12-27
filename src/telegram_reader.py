@@ -1,4 +1,4 @@
-"""قراءة الجروبات الجامعية التي انضم إليها المستخدم بحسابه، عبر API تيليجرام الرسمي. قراءة فقط."""
+"""قراءة الجروبات الجامعية التي انضم إليها المستخدم بحسابه، عبر API تيليجرام الرسمي. لا يكتب شيئًا."""
 import asyncio
 import getpass
 import logging
@@ -10,10 +10,13 @@ from pathlib import Path
 from dotenv import set_key
 from telethon import TelegramClient, events
 from telethon.errors import RPCError
+from telethon.tl.functions.channels import JoinChannelRequest
+from telethon.tl.functions.contacts import SearchRequest
 
 from .classify import university_of
 from .config import ROOT, Secrets
 from .db import LeadStore
+from .groups import Joiner
 from .matching import contains_any
 from .models import Lead
 from .notifier import send_digest
@@ -32,13 +35,19 @@ class NotReady(Exception):
 
 
 class ReadOnlyClient(TelegramClient):
-    """يرفض أي طلب غير القراءة قبل أن يغادر الجهاز: لا إرسال ولا انضمام ولا تعديل."""
+    """يرفض أي طلب غير القراءة قبل أن يغادر الجهاز: لا إرسال ولا تعديل. الانضمام من join_group وحدها."""
 
     async def __call__(self, request, *args, **kwargs):
         for one in request if isinstance(request, (list, tuple)) else [request]:
             if not type(one).__name__.startswith("Get"):
                 raise PermissionError(f"قراءة فقط: {type(one).__name__}")
         return await super().__call__(request, *args, **kwargs)
+
+    async def search_groups(self, words: str) -> list:
+        return (await super().__call__(SearchRequest(q=words, limit=50))).chats
+
+    async def join_group(self, group) -> None:
+        await super().__call__(JoinChannelRequest(await self.get_input_entity(group)))
 
 
 def is_student_group(chat, settings: dict) -> bool:
@@ -130,17 +139,22 @@ class Reader:
     async def catch_up(self) -> None:
         """ما كُتب والقارئ متوقف. المحفوظ من قبل لا يتكرر."""
         settings = self.config["telegram_reader"]
-        since = datetime.now(timezone.utc) - timedelta(hours=settings["catch_up_hours"])
         groups = added = 0
         async for dialog in self.client.iter_dialogs():
             if not is_student_group(dialog.entity, settings):
                 continue
             groups += 1
-            async for message in self.client.iter_messages(dialog.entity, limit=settings["catch_up_messages"]):
-                if message.date < since:
-                    break
-                added += await self.handle(dialog.entity, message)
+            added += await self.read_recent(dialog.entity)
         log.info("telegram: يقرأ %d جروب، و%d طلب جديد من آخر %d ساعة", groups, added, settings["catch_up_hours"])
+
+    async def read_recent(self, chat) -> int:
+        settings, added = self.config["telegram_reader"], 0
+        since = datetime.now(timezone.utc) - timedelta(hours=settings["catch_up_hours"])
+        async for message in self.client.iter_messages(chat, limit=settings["catch_up_messages"]):
+            if message.date < since:
+                break
+            added += await self.handle(chat, message)
+        return added
 
 
 def _credentials(secrets: Secrets) -> tuple[int, str]:
@@ -171,9 +185,11 @@ async def _listen(config: dict, secrets: Secrets, db_path: Path, csv_path: Path)
                 pass
         when_dashboard_stops(stop)
         working = asyncio.create_task(_read_all(reader, client))
+        joining = asyncio.create_task(Joiner(client, config, db_path, csv_path, reader.read_recent).run())
         stopping = asyncio.create_task(stopped.wait())
         await asyncio.wait({working, stopping}, return_when=asyncio.FIRST_COMPLETED)
         stopping.cancel()
+        joining.cancel()
         if working.done():
             await working
         else:

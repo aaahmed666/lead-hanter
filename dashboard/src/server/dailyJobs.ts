@@ -1,9 +1,9 @@
-import { ASKS_HOUR, SUMMARY_HOUR } from "@/lib/constants";
+import { ASKS_HOUR, DAY_MS, SUMMARY_HOUR } from "@/lib/constants";
 import { askMessage } from "@/lib/pricing";
 import { dayOf, hourOf } from "@/lib/saudiTime";
 import { summaryOf } from "@/lib/summary";
 import { isTelegramReady } from "./env";
-import { lastSearchAt, listLeads } from "./leadsRepo";
+import { joinedGroups, lastSearchAt, listLeads } from "./leadsRepo";
 import { readPrices } from "./providersRepo";
 import { askPython } from "./python";
 import { readSettings, writeSettings } from "./settings";
@@ -27,6 +27,7 @@ export const sendSummary = (now = Date.now()) =>
         tasks: readBoard(now).today.tasks,
         prices: readPrices(),
         searchedAt: lastSearchAt(),
+        joined: joinedGroups(new Date(now - DAY_MS).toISOString()),
       },
       now,
     ),

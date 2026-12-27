@@ -28,7 +28,13 @@ it("counts the day, and sends the clear requests nobody answered", () => {
     { ...task, title: "خلصت", done_at: ago(0) },
     { ...task, id: "b", title: "انشر ريل", done_at: null },
   ];
-  const day = { leads, tasks, prices: selectPrices([], NOW), searchedAt: ago(0.25) };
+  const day = {
+    leads,
+    tasks,
+    prices: selectPrices([], NOW),
+    searchedAt: ago(0.25),
+    joined: ["طلاب جامعة تبوك"],
+  };
   const { text, leads: waiting } = summaryOf(day, NOW);
   expect(waiting).toEqual(["new"]);
   for (const line of [
@@ -36,6 +42,8 @@ it("counts the day, and sends the clear requests nobody answered", () => {
     "رديتم على: 1",
     "من يومين): 1",
     "من 6 ساعة",
+    "اشتركنا فيها: 1",
+    "- طلاب جامعة تبوك",
     "المهام: 1 من 2",
     "- انشر ريل",
   ])

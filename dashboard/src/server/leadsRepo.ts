@@ -117,6 +117,16 @@ export const lastSearchAt = (): string | null =>
     return typeof row?.at === "string" ? row.at : null;
   });
 
+/** Telegram groups the reader joined since then (`../src/groups.py`). Python makes the table on its next run. */
+export const joinedGroups = (since: string): string[] =>
+  withDb<string[]>([], true, (db) => {
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'groups'").get()) return [];
+    return db
+      .prepare("SELECT title FROM groups WHERE status = 'joined' AND at >= ? ORDER BY at")
+      .all(since)
+      .map((row) => String(row.title));
+  });
+
 /** Every phrase a search engine has answered, with what it found on topic so far. */
 export const answeredQueries = (): { query: string; relevant: number }[] =>
   withDb<{ query: string; relevant: number }[]>([], true, (db) =>

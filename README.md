@@ -1,5 +1,5 @@
 # lead-hunter
-أداة محلية تجمع الأسئلة العامة عن مشاريع التخرج وترتبها. قراءة فقط: لا ترد ولا تراسل أحدًا.
+أداة محلية تجمع الأسئلة العامة عن مشاريع التخرج وترتبها. لا ترد ولا تراسل أحدًا. وتنضم وحدها إلى جروبات تيليجرام العامة للطلاب لتقرأها، ويوقف ذلك `group_joiner.per_day: 0` في `config.yaml`.
 1. ثبّت Python 3.11+ و Google Chrome، ثم: `python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.lock` (نسخ مثبّتة ومجرّبة؛ `requirements.txt` للترقية)
 2. انسخ `.env.example` إلى `.env` وأضف `YOUTUBE_API_KEY` (من Google Cloud Console) و `TELEGRAM_BOT_TOKEN` (من BotFather) و `TELEGRAM_CHAT_ID`.
 3. عدّل الكلمات المفتاحية في `config.yaml` إذا أردت.

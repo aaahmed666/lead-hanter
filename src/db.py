@@ -70,6 +70,15 @@ CREATE TABLE IF NOT EXISTS providers (
     days         REAL,
     note         TEXT
 );
+-- جروبات تيليجرام التي فحصها groups.py: ما انضم إليه، وما تركه وسببه.
+CREATE TABLE IF NOT EXISTS groups (
+    username TEXT PRIMARY KEY COLLATE NOCASE,
+    title    TEXT NOT NULL,
+    members  INTEGER NOT NULL,
+    status   TEXT NOT NULL,
+    at       TEXT NOT NULL,
+    note     TEXT
+);
 CREATE INDEX IF NOT EXISTS idx_query_runs_query ON query_runs(query, id DESC);
 CREATE INDEX IF NOT EXISTS idx_leads_score ON leads(score DESC);
 CREATE INDEX IF NOT EXISTS idx_leads_status ON leads(status);
@@ -237,6 +246,25 @@ class LeadStore:
                 """INSERT OR IGNORE INTO providers (id, platform, text, url, published_at, collected_at)
                    VALUES (?, ?, ?, ?, ?, ?)""",
                 (key, ad.platform, ad.text, ad.url, ad.published_at, ad.collected_at)).rowcount for key, ad in ads)
+
+    def knows_group(self, username: str) -> bool:
+        return self.conn.execute("SELECT 1 FROM groups WHERE username = ? AND status <> 'stopped'",
+                                 (username,)).fetchone() is not None
+
+    def count_groups(self) -> int:
+        return self.conn.execute("SELECT COUNT(*) FROM groups").fetchone()[0]
+
+    def groups_since(self, since: datetime) -> list[dict]:
+        rows = self.conn.execute("SELECT * FROM groups WHERE at >= ?",
+                                 (since.astimezone(timezone.utc).isoformat(timespec="seconds"),))
+        return [dict(row) for row in rows]
+
+    def save_group(self, username: str, title: str, members: int, status: str, at: datetime,
+                   note: str | None = None) -> None:
+        with self.conn:
+            self.conn.execute("INSERT OR REPLACE INTO groups VALUES (?, ?, ?, ?, ?, ?)",
+                              (username, title, members, status,
+                               at.astimezone(timezone.utc).isoformat(timespec="seconds"), note))
 
     def _append_csv(self, leads: list[Lead]) -> None:
         is_new = not self.csv_path.exists() or self.csv_path.stat().st_size == 0
