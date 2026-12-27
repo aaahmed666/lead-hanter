@@ -4,6 +4,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { stopTree } from "./stop.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const PORT = process.env.PORT ?? "3010";
@@ -98,5 +99,5 @@ try {
   console.error(error);
   failed = true;
 }
-app.kill();
+stopTree(app);
 setTimeout(() => process.exit(failed ? 1 : 0), 2_000);
