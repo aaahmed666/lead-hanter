@@ -61,7 +61,7 @@ telegram_reader:
 # صيغ الوكيل هي ما يحمل site: منصته في search_queries. every_hours: متى يعيد صيغه الثابتة.
 # engines: محركات هذا الوكيل فقط، وبدونها يستخدم الكل.
 search_agents:
-  x: {every_hours: 1, engines: [duckduckgo]}  # طلبات قصيرة باللهجة: "ابي احد"، "تكفون"، واستبيانات. أكثر المنصات نتائج
+  x: {every_hours: 1}  # طلبات قصيرة باللهجة: "ابي احد"، "تكفون"، واستبيانات. أكثر المنصات نتائج
   facebook: {every_hours: 1}   # منشورات المجموعات. أكثر المنصات تنبيهات
   tiktok: {every_hours: 2}     # فيديوهات عن المشاريع، والطلب غالبًا في التعليقات
   instagram: {every_hours: 2}  # حسابات الأندية وإعلانات الاستبيانات
@@ -237,12 +237,12 @@ youtube:
 
 search_engine:
   headless: true             # يُتجاهل مع --interactive
-  captcha_wait_seconds: 180  # مهلة حلك للـ CAPTCHA مع --interactive
+  captcha_wait_seconds: 600  # مهلة حلك للـ CAPTCHA مع --interactive، وتكفي لتفتح الجهاز عن بعد
   page_timeout_seconds: 15
   max_age_days: 120          # أقصى عمر لمنشور X أو تيك توك أو إنستجرام، محسوب من رابطه
-  delay_seconds: [3, 6]      # تأخير عشوائي بين الطلبات
+  delay_seconds: [6, 12]     # تأخير عشوائي بين الطلبات؛ السرعة تستدعي CAPTCHA
   time_budget_seconds: 480   # لكل وكيل
-  # الثاني يُسأل فقط إذا لم يُجب الأول. المحرك الذي يعرض CAPTCHA يتوقف استخدامه حتى نهاية التشغيل.
+  # Bing أُزيل: 8 CAPTCHA في 268 بحثًا ونتائج قليلة، مقابل 6 في 1724 لـ DuckDuckGo. المحرك الذي يعرض CAPTCHA يتوقف استخدامه حتى نهاية التشغيل.
   engines:
     - name: duckduckgo      # df=y: آخر سنة
       url: "https://html.duckduckgo.com/html/?df=y&q={query}"
@@ -252,13 +252,6 @@ search_engine:
       snippet: ".result__snippet"
       no_results: ".no-results"
       challenge: "#challenge-form, [class*='anomaly-modal']"
-    - name: bing
-      url: "https://www.bing.com/search?cc=SA&setlang=ar&q={query}"
-      result: "li.b_algo"
-      title: "h2 a"
-      snippet: ".b_caption p"
-      no_results: ".b_no"
-      challenge: "#captcha, .captcha, iframe[src*='challenge']"
 
 # المطابقة تتجاهل الهمزات والتشكيل و"ال" التعريف والضمائر المتصلة.
 scoring:

@@ -15,6 +15,7 @@ import { useViewer } from "@/providers/ViewerProvider";
 import { AgentsCard } from "./AgentsCard";
 import { AutomationCard } from "./AutomationCard";
 import { CoverageSection } from "./CoverageSection";
+import { HandoffCard } from "./HandoffCard";
 import { PhraseChips } from "./PhraseChips";
 import { QueryList } from "./QueryList";
 import { SearchSkeleton } from "./SearchSkeleton";
@@ -64,6 +65,7 @@ function SearchSettings() {
       </PageHeader>
       <TeamCard />
       <AutomationCard />
+      <HandoffCard />
       <AgentsCard agents={config.data.agents} />
       <QueryList stats={config.data.stats} />
       <CoverageSection config={config.data} />

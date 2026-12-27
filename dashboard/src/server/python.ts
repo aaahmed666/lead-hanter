@@ -11,7 +11,7 @@ type Answer = Record<string, unknown>;
 
 /** Runs `main.py <flag>` with JSON on stdin, so nothing from a request reaches the command line. */
 export async function askPython(
-  flag: "--add" | "--telegram" | "--alarm",
+  flag: "--add" | "--telegram" | "--alarm" | "--handoff",
   input: object,
   refusals: string[],
   failure: string,
@@ -22,6 +22,7 @@ export async function askPython(
       cwd: toolDir(),
       stdio: ["pipe", "pipe", "ignore"],
       timeout: TIMEOUT_MS,
+      windowsHide: true,
     });
     let text = "";
     child.stdout.setEncoding("utf8").on("data", (chunk: string) => (text += chunk));

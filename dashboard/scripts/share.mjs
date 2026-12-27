@@ -37,7 +37,9 @@ child.stderr.setEncoding("utf8").on("data", (text) => {
   }
   for (const line of text.split("\n")) if (/ ERR /.test(line)) console.error(line);
 });
-child.once("error", () => fail("ثبّت cloudflared أولًا: brew install cloudflared"));
+child.once("error", () =>
+  fail("ثبّت cloudflared أولًا: brew install cloudflared، وعلى Windows: winget install Cloudflare.cloudflared"),
+);
 child.once("exit", (code) => process.exit(code ?? 0));
 process.once("exit", () => rmSync(share, { force: true }));
 for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => child.kill(signal));

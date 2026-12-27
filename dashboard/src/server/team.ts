@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DAY_MS } from "@/lib/constants";
 import { isMemberName, OWNER } from "@/lib/team";
@@ -23,10 +23,17 @@ const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/;
 
 const tries = new Map<string, number[]>();
 
+/** A file that cannot be read is an error: saving over it would erase everyone. */
+function loadMembers(): Member[] {
+  if (!existsSync(teamPath())) return [];
+  const { members } = JSON.parse(readFileSync(teamPath(), "utf8")) as { members?: Member[] };
+  return Array.isArray(members) ? members : [];
+}
+
+/** For checking who is there: with a broken file nobody from outside gets in. */
 function readMembers(): Member[] {
   try {
-    const { members } = JSON.parse(readFileSync(teamPath(), "utf8")) as { members?: Member[] };
-    return Array.isArray(members) ? members : [];
+    return loadMembers();
   } catch {
     return [];
   }
@@ -59,7 +66,7 @@ export function readTeam(): Team {
 export function saveMember(name: unknown): Team {
   const clean = typeof name === "string" ? name.trim() : "";
   if (!isMemberName(clean)) throw new ApiError(422, "invalid_name");
-  const members = readMembers();
+  const members = loadMembers();
   const member = { name: clean, key: randomBytes(KEY_BYTES).toString("base64url") };
   const isKnown = members.some((one) => one.name === clean);
   if (!isKnown && members.length >= MAX_MEMBERS) throw new ApiError(422, "team_full");
@@ -69,7 +76,7 @@ export function saveMember(name: unknown): Team {
 
 /** Their sessions end at once, because each is signed with the key that goes with them. */
 export function removeMember(name: unknown): Team {
-  writeMembers(readMembers().filter((member) => member.name !== name));
+  writeMembers(loadMembers().filter((member) => member.name !== name));
   return readTeam();
 }
 

@@ -96,9 +96,12 @@ export function updateLead(id: string, patch: LeadPatch, { name, owner }: Viewer
         ...Object.values(columns),
         id,
       );
-      return readLead(db, id);
-    } finally {
+      const saved = readLead(db, id);
       db.exec("COMMIT");
+      return saved;
+    } finally {
+      // An error, or nothing to change: leave the row as it was.
+      if (db.isTransaction) db.exec("ROLLBACK");
     }
   });
   if (!updated) throw new ApiError(404, "lead_not_found");

@@ -22,6 +22,7 @@ class Secrets:
     telegram_chat_id: str = ""
     telegram_api_id: str = ""
     telegram_api_hash: str = ""
+    telegram_owner_chat_id: str = ""
 
 
 def load_config(path: Path = ROOT / "config.yaml") -> dict:
@@ -45,4 +46,5 @@ def load_secrets() -> Secrets:
         telegram_chat_id=os.getenv("TELEGRAM_CHAT_ID", "").strip(),
         telegram_api_id=os.getenv("TELEGRAM_API_ID", "").strip(),
         telegram_api_hash=os.getenv("TELEGRAM_API_HASH", "").strip(),
+        telegram_owner_chat_id=os.getenv("TELEGRAM_OWNER_CHAT_ID", "").strip(),
     )

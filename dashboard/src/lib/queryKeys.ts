@@ -9,6 +9,7 @@ export const queryKeys = {
   report: (period: ReportPeriod) => ["leads", "report", period] as const,
   tasks: ["tasks"] as const,
   team: ["team"] as const,
+  handoff: ["handoff"] as const,
   automation: ["automation"] as const,
   searchConfig: ["search-config"] as const,
   searchRun: ["search-run"] as const,

@@ -28,6 +28,11 @@ const KNOWN_ERRORS = [
   "invalid_task",
   "task_not_found",
   "tasks_full",
+  "handed_over",
+  "handoff_invalid",
+  "handoff_old",
+  "handoff_active",
+  "handoff_failed",
   "network",
 ] as const;
 
@@ -46,10 +51,11 @@ export async function api<T>(
   path: string,
   init?: { method: "PATCH" | "PUT" | "POST" | "DELETE"; body: unknown },
 ): Promise<T> {
+  const isFile = init?.body instanceof Blob;
   const response = await fetch(`/api${path}`, {
     method: init?.method,
-    headers: init && { "Content-Type": "application/json" },
-    body: init && JSON.stringify(init.body),
+    headers: init && { "Content-Type": isFile ? "application/zip" : "application/json" },
+    body: init && (init.body instanceof Blob ? init.body : JSON.stringify(init.body)),
   }).catch(() => {
     throw new RequestError("network");
   });

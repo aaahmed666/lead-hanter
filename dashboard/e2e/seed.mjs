@@ -34,14 +34,14 @@ search_engine: {}
 `,
 );
 // A copy of the real Python tool, so adding a request is tested through it. Its folder is this one, so it writes
-// here only, and the wrapper lets nothing but --add through: a test must never open Chrome or search.
+// here only, and the wrapper lets nothing but --add and --handoff through: a test must never open Chrome or search.
 const tool = new URL("../../", import.meta.url).pathname;
 cpSync(`${tool}src`, `${dir}src`, { recursive: true });
 cpSync(`${tool}main.py`, `${dir}main.py`);
 mkdirSync(`${dir}.venv/bin`, { recursive: true });
 writeFileSync(
   `${dir}.venv/bin/python`,
-  `#!/bin/sh\n[ "$2" = "--add" ] || exit 0\nexec "${tool}.venv/bin/python" "$@"\n`,
+  `#!/bin/sh\n[ "$2" = "--add" ] || [ "$2" = "--handoff" ] || exit 0\nexec "${tool}.venv/bin/python" "$@"\n`,
 );
 chmodSync(`${dir}.venv/bin/python`, 0o755);
 writeFileSync(`${dir}data/share.json`, JSON.stringify({ url: "http://team.localhost:3011" }));

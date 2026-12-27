@@ -79,11 +79,13 @@ def test_second_engine_is_not_asked_when_the_first_found_nothing(config, monkeyp
     asked = []
     monkeypatch.setattr(collector, "_search", lambda driver, engine, query: asked.append(engine["name"]) or [])
     monkeypatch.setattr("src.collectors.search_engine.time.sleep", lambda s: None)
-    collector._search_with_fallback(None, X, list(config["search_engine"]["engines"]))
+    collector._search_with_fallback(None, X, [{"name": "duckduckgo"}, {"name": "other"}])
     assert asked == ["duckduckgo"]
 
 
-def test_x_uses_duckduckgo_only(config, monkeypatch):
+def test_an_agent_can_keep_to_one_engine(config, monkeypatch):
+    engines = [{"name": "duckduckgo"}, {"name": "other"}]
+    config = {**config, "search_agents": {"x": {"every_hours": 1, "engines": ["duckduckgo"]}, "facebook": {"every_hours": 1}}}
     collector = SearchEngineCollector(config, Secrets())
     asked = []
 
@@ -93,5 +95,5 @@ def test_x_uses_duckduckgo_only(config, monkeypatch):
     monkeypatch.setattr(collector, "_search", refuse)
     monkeypatch.setattr("src.collectors.search_engine.time.sleep", lambda s: None)
     for query in (X, FB):
-        collector._search_with_fallback(None, query, list(config["search_engine"]["engines"]))
-    assert asked == [("x", "duckduckgo"), ("facebook", "duckduckgo"), ("facebook", "bing")]
+        collector._search_with_fallback(None, query, list(engines))
+    assert asked == [("x", "duckduckgo"), ("facebook", "duckduckgo"), ("facebook", "other")]

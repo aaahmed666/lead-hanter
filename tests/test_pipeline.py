@@ -173,9 +173,9 @@ def test_blocked_engine_is_dropped_and_next_used(config, monkeypatch):
         return found
     monkeypatch.setattr(collector, "_search", search)
     monkeypatch.setattr("src.collectors.search_engine.time.sleep", lambda s: None)
-    engines = list(config["search_engine"]["engines"])
+    engines = [*config["search_engine"]["engines"], {"name": "other"}]
     assert collector._search_with_fallback(None, "q", engines) == found
-    assert [e["name"] for e in engines] == ["bing"]
+    assert [e["name"] for e in engines] == ["other"]
 
 
 class CaptchaPage:

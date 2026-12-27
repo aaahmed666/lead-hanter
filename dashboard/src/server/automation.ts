@@ -1,34 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import path from "node:path";
+import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { SEARCH_EVERY_HOURS } from "@/lib/constants";
 import type { Automation } from "@/types";
 import { ApiError } from "./http";
-import { envPath, settingsPath } from "./paths";
+import { envPath } from "./paths";
+import { readSettings, writeSettings } from "./settings";
 import { readerState } from "./telegramReader";
-
-interface Settings {
-  auto_search: boolean;
-  every_hours: number;
-  /** Kept on disk, so a restart does not start another search too early. */
-  last_auto_at: string | null;
-}
-const DEFAULTS: Settings = { auto_search: false, every_hours: 6, last_auto_at: null };
-
-export function readSettings(): Settings {
-  try {
-    return { ...DEFAULTS, ...(JSON.parse(readFileSync(settingsPath(), "utf8")) as Partial<Settings>) };
-  } catch {
-    return DEFAULTS;
-  }
-}
-
-export function writeSettings(change: Partial<Settings>) {
-  mkdirSync(path.dirname(settingsPath()), { recursive: true });
-  const temporary = `${settingsPath()}.tmp`;
-  writeFileSync(temporary, JSON.stringify({ ...readSettings(), ...change }, null, 2));
-  renameSync(temporary, settingsPath());
-}
 
 /** The tool's own .env, for this server only. Never send a value to the page. */
 export const readEnv = (): Record<string, string | undefined> =>

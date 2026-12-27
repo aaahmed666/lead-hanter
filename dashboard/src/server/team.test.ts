@@ -168,3 +168,47 @@ describe("taking a request", () => {
     expect(readFileSync(path.join(dir, "data/team.json"), "utf8")).toContain(key);
   });
 });
+
+describe("the security log", () => {
+  const log = () => readFileSync(path.join(dir, "logs/security.log"), "utf8");
+  it("notes entries, refusals and owner changes, and never a key", async () => {
+    const key = keyOf(await add("سارة"), "سارة");
+    const { cookie } = await enter(key);
+    await enter("guess");
+    await getTeam(outside("GET", undefined, { cookie }));
+    const lines = log()
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as Record<string, string>);
+    expect(lines.map(({ who, result }) => [who, result])).toEqual([
+      ["owner", "done"],
+      ["member", "joined"],
+      ["unknown", "link_ended"],
+      ["سارة", "owner_only"],
+    ]);
+    expect(log()).not.toContain(key);
+    expect(statSync(path.join(dir, "logs/security.log")).mode & 0o777).toBe(0o600);
+  });
+  it("starts a new file when the old one is large", async () => {
+    mkdirSync(path.join(dir, "logs"));
+    writeFileSync(path.join(dir, "logs/security.log"), "x".repeat(1_000_001));
+    await enter("guess");
+    expect(log().split("\n")).toHaveLength(2);
+    expect(statSync(path.join(dir, "logs/security.log.1")).size).toBe(1_000_001);
+  });
+});
+
+it("never saves over a team file it cannot read", async () => {
+  writeFileSync(path.join(dir, "data/team.json"), "{broken");
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  expect((await addMember(local("POST", { name: "سارة" }))).status).toBe(500);
+  expect(readFileSync(path.join(dir, "data/team.json"), "utf8")).toBe("{broken");
+  expect((await getLeads(outside())).status).toBe(401);
+});
+
+it("refuses a body that is too large", async () => {
+  expect(await codeOf(await patch(local("PATCH", { note: "a".repeat(512_001) })))).toEqual([
+    413,
+    "too_large",
+  ]);
+});
