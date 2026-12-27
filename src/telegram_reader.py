@@ -1,10 +1,11 @@
 """قراءة الجروبات الجامعية التي انضم إليها المستخدم بحسابه، عبر API تيليجرام الرسمي. قراءة فقط."""
 import asyncio
-import fcntl
 import getpass
 import logging
 import os
 import re
+import stat
+import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -19,11 +20,11 @@ from .matching import contains_any
 from .models import Lead
 from .notifier import send_digest
 from .scoring import evaluate, is_club, is_excluded, is_relevant
+from .single import only_one
 
 log = logging.getLogger(__name__)
 SESSION = ROOT / "data" / "telegram"  # يضيف Telethon اللاحقة .session
 LOCK = ROOT / "data" / "telegram.lock"
-PARENT_CHECK_SECONDS = 5
 SOURCE = "telegram_reader"
 
 
@@ -125,18 +126,33 @@ class Reader:
         log.info("telegram: يقرأ %d جروب، و%d طلب جديد من آخر %d ساعة", groups, added, settings["catch_up_hours"])
 
 
-async def _stop_with_parent(client) -> None:
-    """اللوحة هي من يشغّل القارئ؛ إذا توقفت يتوقف معها."""
-    parent = os.getppid()
-    while os.getppid() == parent:
-        await asyncio.sleep(PARENT_CHECK_SECONDS)
-    await client.disconnect()
+def _when_dashboard_stops(stop) -> None:
+    """اللوحة تمسك الطرف الآخر من stdin؛ إذا توقفت أو أغلقته يتوقف القارئ. من الطرفية لا ينتظر شيئًا."""
+    try:
+        if stat.S_ISCHR(os.fstat(0).st_mode):
+            return
+    except OSError:
+        return
+
+    def watch() -> None:
+        try:
+            while os.read(0, 1024):
+                pass
+        except OSError:
+            pass
+        stop()
+    threading.Thread(target=watch, daemon=True).start()
 
 
 def _credentials(secrets: Secrets) -> tuple[int, str]:
     if not secrets.telegram_api_id.isdigit() or not secrets.telegram_api_hash:
         raise NotReady("سجّل دخول تيليجرام أولًا: python main.py --telegram-login")
     return int(secrets.telegram_api_id), secrets.telegram_api_hash
+
+
+async def _read_all(reader: Reader, client) -> None:
+    await reader.catch_up()
+    await client.run_until_disconnected()
 
 
 async def _listen(config: dict, secrets: Secrets, db_path: Path, csv_path: Path) -> None:
@@ -147,20 +163,29 @@ async def _listen(config: dict, secrets: Secrets, db_path: Path, csv_path: Path)
             raise NotReady("انتهى دخول تيليجرام. أعد: python main.py --telegram-login")
         reader = Reader(client, config, secrets, db_path, csv_path)
         client.add_event_handler(reader.on_message, events.NewMessage(incoming=True))
-        watcher = asyncio.create_task(_stop_with_parent(client))
-        await reader.catch_up()
-        await client.run_until_disconnected()
-        watcher.cancel()
+        loop, stopped = asyncio.get_running_loop(), asyncio.Event()
+
+        def stop() -> None:
+            try:
+                loop.call_soon_threadsafe(stopped.set)
+            except RuntimeError:  # انتهى القارئ قبلها
+                pass
+        _when_dashboard_stops(stop)
+        working = asyncio.create_task(_read_all(reader, client))
+        stopping = asyncio.create_task(stopped.wait())
+        await asyncio.wait({working, stopping}, return_when=asyncio.FIRST_COMPLETED)
+        stopping.cancel()
+        if working.done():
+            await working
+        else:
+            working.cancel()
     finally:
         await client.disconnect()
 
 
 def listen(config: dict, secrets: Secrets, db_path: Path, csv_path: Path) -> int:
-    LOCK.parent.mkdir(exist_ok=True)
-    with LOCK.open("w") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+    with only_one(LOCK) as alone:
+        if not alone:
             log.warning("telegram: القارئ يعمل بالفعل")
             return 0
         try:
@@ -215,11 +240,7 @@ def login(secrets: Secrets, env_path: Path = ROOT / ".env") -> int:
         set_key(env_path, "TELEGRAM_API_HASH", api_hash, quote_mode="never")
     SESSION.parent.mkdir(exist_ok=True)
     os.umask(0o077)  # ملف الجلسة يفتح الحساب، فلا يقرؤه غير صاحب الجهاز
-    with LOCK.open("w") as lock:
-        try:  # القارئ لا يفتح ملف الجلسة أثناء الدخول
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            pass
+    with only_one(LOCK):  # القارئ لا يفتح ملف الجلسة أثناء الدخول
         try:
             name = asyncio.run(_login(int(api_id), api_hash))
         except RPCError as exc:

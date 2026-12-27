@@ -54,6 +54,8 @@ Every route also answers 401 `signed_out` to someone from outside without a sess
 - The CAPTCHA alarm (`../src/alarm.py`) only calls the user. The user solves the CAPTCHA.
 - The owner is whoever opens the dashboard at this machine: a local host name, without the headers Cloudflare adds. Everyone else needs a personal link.
 - `pnpm share` opens a free Cloudflare tunnel and writes its address to `../data/share.json` while it runs. A link is that address, then `#` and the member's key: browsers send no part after `#`, so the key is in no log. It is traded for a cookie of 14 days, signed with the same key, so changing the link or removing the person ends every session of theirs.
+- Refusals (401, 403, 429), entries and owner changes are noted in `../logs/security.log` (`server/audit.ts`): who, which call and the result. Never a key, an address or what was sent.
+- The content security policy is in `next.config.mjs`. A new embed in `lib/embed.ts` needs its host in `FRAMES` there.
 - Keys stay readable in `../data/team.json` (mode 600), because the address changes at each start and the links are copied again.
 - A request belongs to one person at a time. The first to record a stage takes it, inside a write lock.
 - Language and theme are cookies, so the first HTML is already right.

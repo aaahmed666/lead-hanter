@@ -1,5 +1,5 @@
-import { readSettings, writeSettings } from "./automation";
 import { readSearchRun, startSearchRun } from "./searchRun";
+import { readSettings, writeSettings } from "./settings";
 import { keepReading } from "./telegramReader";
 
 const TICK_MS = 60_000;
@@ -9,9 +9,9 @@ const REST_MS = 30 * 60_000;
 const shared = globalThis as typeof globalThis & { leadHunterTimer?: NodeJS.Timeout };
 
 export function isSearchDue(now: number): boolean {
-  const { auto_search, every_hours, last_auto_at } = readSettings();
+  const { auto_search, every_hours, last_auto_at, handed_over_at } = readSettings();
   const run = readSearchRun();
-  if (!auto_search || run.running) return false;
+  if (!auto_search || handed_over_at || run.running) return false;
   if (every_hours === 0) {
     // A search that never started leaves no finish time, only the noted one.
     const failedAt = run.ok === false ? run.finished_at : run.started_at ? null : last_auto_at;

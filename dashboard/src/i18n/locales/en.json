@@ -59,7 +59,12 @@
     "link_ended": "This link no longer works. Ask the owner for a new one.",
     "invalid_task": "Write the task, up to 200 characters.",
     "task_not_found": "This task is not in today's list.",
-    "tasks_full": "The list has reached its limit."
+    "tasks_full": "The list has reached its limit.",
+    "handed_over": "The work was moved to another machine. Take it back first on the search page.",
+    "handoff_invalid": "This is not a valid file. Download it again from the other machine.",
+    "handoff_old": "This file is older than the last move from this machine. Download the latest from the other one.",
+    "handoff_active": "This machine is working and has requests. Move its work first, then open the file.",
+    "handoff_failed": "The move did not finish, and nothing changed. Details are in logs/app.log."
   },
   "leads": {
     "title": "What students posted",
@@ -425,7 +430,7 @@
   },
   "automation": {
     "title": "Automatic search",
-    "hint": "Works while this dashboard runs on your computer. A Chrome window opens, and waits 3 minutes for you if a CAPTCHA appears. Nonstop starts a new search within a minute of the last one ending, and rests half an hour if the search engines refuse.",
+    "hint": "Works while this dashboard runs on your computer. A Chrome window opens, and waits 10 minutes for you if a CAPTCHA appears, and sends you a message. Nonstop starts a new search within a minute of the last one ending, and rests half an hour if the search engines refuse.",
     "state": "Status",
     "on": "On",
     "off": "Off",
@@ -448,6 +453,19 @@
       "stopped": "Stopped, starts again within a minute",
       "signed_out": "Needs you to sign in once from the terminal"
     }
+  },
+  "handoff": {
+    "title": "Move the work to another machine",
+    "hint": "Only one machine searches at a time. Moving stops the search here and prepares a file with the requests and settings, without any keys. Open it in the other machine's dashboard to go on from the same point.",
+    "away": "The work was moved to another machine, so searching and saving are stopped here. Download the file and open it there. To come back, move the work from there and open its file here.",
+    "give": "Move the work",
+    "confirmGive": "Confirm: stop the search here",
+    "given": "The search stopped here. Download the file and take it to the other machine",
+    "download": "Download the file",
+    "resume": "Go on here without a file",
+    "confirmResume": "Confirm: the other machine is off",
+    "here": "The work is on this machine now",
+    "take": "Take the work from the other machine's file"
   },
   "telegram": {
     "title": "Link Telegram",

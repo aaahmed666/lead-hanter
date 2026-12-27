@@ -22,6 +22,7 @@ from selenium.webdriver.support.ui import WebDriverWait
 from ..alarm import browser_pid, calling_user
 from ..config import Secrets
 from ..models import Lead, account_of
+from ..notifier import report_captcha
 from ..platforms import allows, platform_of
 from ..posts import published_at
 from ..scoring import is_club
@@ -153,6 +154,7 @@ class SearchEngineCollector(Collector):
         log.warning("%s يطلب CAPTCHA: حلها بنفسك في نافذة Chrome المفتوحة (مهلة %d ثانية)",
                     engine["name"], self.settings["captcha_wait_seconds"])
         started = time.monotonic()
+        report_captcha(self.settings["captcha_wait_seconds"] // 60, self.secrets)
         answered = f"{engine['result']}, {engine['no_results']}"
         try:
             with calling_user(browser_pid(driver)):

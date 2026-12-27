@@ -2,6 +2,7 @@
 import argparse
 import json
 import logging
+import os
 import sys
 
 from src.availability import check_all, is_available
@@ -14,11 +15,14 @@ from src.models import Lead, QueryRun
 from src.notifier import build_messages, send_digest
 from src.platforms import PLATFORM_DOMAINS, by_agent, only
 from src.quick_add import MANUAL, SITE, AddError, add
-from src import alarm, telegram_reader, telegram_setup
+from src import alarm, handoff, telegram_reader, telegram_setup
 from src.scoring import evaluate, is_club, is_excluded, is_relevant
 
 log = logging.getLogger("lead-hunter")
 DATA_DIR = ROOT / "data"
+LOGS_DIR = ROOT / "logs"
+MAX_LOG_BYTES = 5_000_000
+HANDED_OVER = 3
 DB_PATH = DATA_DIR / "leads.db"
 CSV_PATH = DATA_DIR / "leads.csv"
 
@@ -39,6 +43,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         help="دخول حساب تيليجرام مرة واحدة، لقراءة الجروبات")
     parser.add_argument("--listen", action="store_true",
                         help="قراءة جروبات تيليجرام الجامعية لحظة بلحظة")
+    parser.add_argument("--handoff", action="store_true",
+                        help="نقل الشغل من جهاز إلى آخر؛ تستخدمه لوحة التحكم (JSON على stdin)")
     parser.add_argument("--alarm", action="store_true", help="تجربة منبّه CAPTCHA لخمس ثوان")
     parser.add_argument("--reclassify", action="store_true",
                         help="إعادة تصنيف المحفوظ بقواعد config.yaml الحالية، دون بحث")
@@ -46,10 +52,23 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def setup_logging() -> None:
-    (ROOT / "logs").mkdir(exist_ok=True)
+    # طلبات الطلاب وجلسة تيليجرام: لا يقرؤها مستخدم آخر على الجهاز
+    for folder in (DATA_DIR, LOGS_DIR):
+        folder.mkdir(exist_ok=True)
+        folder.chmod(0o700)
+    # Windows يكتب بترميز آخر، فتضيع العربية بين اللوحة والأداة
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+    path = LOGS_DIR / "app.log"
+    try:
+        if path.exists() and path.stat().st_size > MAX_LOG_BYTES:
+            os.replace(path, LOGS_DIR / "app.log.1")
+    except OSError:
+        pass  # تكتب فيه نسخة أخرى الآن؛ في التشغيل القادم
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
-        handlers=[logging.FileHandler(ROOT / "logs" / "app.log", encoding="utf-8"),
+        handlers=[logging.FileHandler(path, encoding="utf-8"),
                   logging.StreamHandler()])
 
 
@@ -212,6 +231,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     setup_logging()
     try:
+        if args.handoff:
+            print(json.dumps(handoff.run(json.loads(sys.stdin.read()), DATA_DIR, ROOT / "config.yaml")))
+            return 0
         config = load_config()
         if args.add:
             print(json.dumps(add_one(sys.stdin.read(), config, load_secrets()), ensure_ascii=False))
@@ -221,6 +243,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.telegram_login:
             return telegram_reader.login(load_secrets())
+        if not args.alarm and not args.reclassify and handoff.handed_over_at(DATA_DIR):
+            log.warning("الشغل منقول إلى جهاز آخر. استلمه من صفحة البحث في اللوحة أولًا")
+            return HANDED_OVER
         if args.listen:
             return telegram_reader.listen(config, load_secrets(), DB_PATH, CSV_PATH)
         if args.alarm:

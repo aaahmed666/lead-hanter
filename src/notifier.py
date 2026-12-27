@@ -41,16 +41,32 @@ def build_messages(leads: list[Lead], limit: int = MAX_MESSAGE) -> list[tuple[st
     return messages
 
 
+def send_text(text: str, secrets: Secrets, chat_id: str = "") -> None:
+    """يرمي RequestFailed."""
+    request_json("POST", f"https://api.telegram.org/bot{secrets.telegram_bot_token}/sendMessage",
+                 json={"chat_id": chat_id or secrets.telegram_chat_id, "text": text,
+                       "link_preview_options": {"is_disabled": True}})
+
+
+def report_captcha(minutes: int, secrets: Secrets) -> None:
+    """يستدعي المستخدم إذا كان بعيدًا عن الجهاز. فشل الرسالة لا يوقف الانتظار."""
+    if not secrets.telegram_bot_token or not secrets.telegram_chat_id:
+        return
+    try:
+        send_text(f"البحث واقف على CAPTCHA. افتح جهاز البحث وحلها خلال {minutes} دقائق، "
+                  "وإلا يعيد المحاولة في موعده القادم.", secrets, secrets.telegram_owner_chat_id)
+    except RequestFailed as exc:
+        log.warning("لم تصل رسالة CAPTCHA: %s", exc)
+
+
 def send_digest(leads: list[Lead], secrets: Secrets, store: LeadStore) -> int:
     if not secrets.telegram_bot_token or not secrets.telegram_chat_id:
         log.warning("Telegram غير مُعد، لم يُرسل شيء (النتائج محفوظة وستُرسل لاحقًا)")
         return 0
     sent = 0
-    url = f"https://api.telegram.org/bot{secrets.telegram_bot_token}/sendMessage"
     for text, included in build_messages(leads):
         try:
-            request_json("POST", url, json={"chat_id": secrets.telegram_chat_id, "text": text,
-                                            "link_preview_options": {"is_disabled": True}})
+            send_text(text, secrets)
         except RequestFailed as exc:
             log.error("فشل الإرسال إلى Telegram: %s", exc)
             break

@@ -1,5 +1,7 @@
 """قارئ الجروبات دون شبكة ودون حساب."""
 import asyncio
+import subprocess
+import sys
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace as Obj
 
@@ -7,7 +9,7 @@ import pytest
 from telethon.tl import functions
 
 from src import telegram_reader as reader
-from src.config import Secrets
+from src.config import ROOT, Secrets
 from src.db import LeadStore
 
 GROUP = Obj(id=77, title="الدراسات العليا | جامعة القصيم", username="grp", broadcast=False)
@@ -120,3 +122,12 @@ def test_listening_without_login_says_so(config, tmp_path, monkeypatch):
     ("+14155550100", "+14155550100"), ("12345", ""), ("", "")])
 def test_local_phone_gets_its_country_code(typed, phone):
     assert reader.international(typed) == phone
+
+
+def test_reader_stops_when_the_dashboard_closes_its_end():
+    script = ("import threading; from src import telegram_reader as r; done = threading.Event(); "
+              "r._when_dashboard_stops(done.set); print('up', flush=True); print(done.wait(10))")
+    child = subprocess.Popen([sys.executable, "-c", script], cwd=ROOT, text=True,
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    assert child.stdout.readline().strip() == "up"
+    assert child.communicate("")[0].strip() == "True"

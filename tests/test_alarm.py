@@ -11,6 +11,8 @@ from src import alarm
 from src.collectors import search_engine
 from src.collectors.search_engine import EngineBlocked, SearchEngineCollector
 from src.config import Secrets
+from src.http import RequestFailed
+from src.notifier import report_captcha
 
 
 @pytest.fixture
@@ -57,7 +59,10 @@ def test_browser_pid_is_the_child_of_our_driver(monkeypatch):
         return SimpleNamespace(stdout="501\n502\n")
     monkeypatch.setattr(alarm.subprocess, "run", run)
     driver = SimpleNamespace(service=SimpleNamespace(process=SimpleNamespace(pid=9)))
+    monkeypatch.setattr(alarm.sys, "platform", "darwin")
     assert alarm.browser_pid(driver) == 501 and seen == [["pgrep", "-P", "9"]]
+    monkeypatch.setattr(alarm.sys, "platform", "win32")
+    assert alarm.browser_pid(driver) == 501 and "ParentProcessId=9 " in seen[1][-1]
     assert alarm.browser_pid(object()) == 0
 
 
@@ -115,7 +120,25 @@ def test_alarm_goes_quiet_once_the_user_is_there(front_from, input_at, stopped_a
       }); } catch (error) { if (error !== "limit") throw error; }
       return JSON.stringify([now, plays, flashed]);
     """ % ([at / 2 for at in range(0, 120) if at / 2 >= min(input_at, default=999)], front_from)
-    script = "(() => {" + alarm.SCRIPT.read_text() + machine + "})()"
+    script = "(() => {" + (alarm.HERE / "alarm.js").read_text(encoding="utf-8") + machine + "})()"
     result = subprocess.run(["osascript", "-l", "JavaScript", "-e", script], capture_output=True, text=True)
     assert result.stderr == ""
     assert json.loads(result.stdout) == [stopped_at, plays, flashed]
+
+
+def test_captcha_message_goes_to_the_owner_or_the_group(monkeypatch):
+    sent = []
+    monkeypatch.setattr("src.notifier.request_json", lambda *args, **kwargs: sent.append(kwargs["json"]))
+    report_captcha(10, Secrets())
+    assert not sent
+    report_captcha(10, Secrets(telegram_bot_token="t", telegram_chat_id="42"))
+    assert sent[0]["chat_id"] == "42" and "CAPTCHA" in sent[0]["text"]
+    report_captcha(10, Secrets(telegram_bot_token="t", telegram_chat_id="42", telegram_owner_chat_id="7"))
+    assert sent[1]["chat_id"] == "7"
+
+
+def test_failed_captcha_message_does_not_stop_the_wait(monkeypatch):
+    def refuse(*args, **kwargs):
+        raise RequestFailed(500, "x")
+    monkeypatch.setattr("src.notifier.request_json", refuse)
+    report_captcha(10, Secrets(telegram_bot_token="t", telegram_chat_id="42"))

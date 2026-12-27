@@ -118,6 +118,9 @@ class LeadStore:
         sql = f"UPDATE leads SET {', '.join(f'{c} = ?' for c in columns)} WHERE id = ?"
         with self.conn:
             self.conn.executemany(sql, [[*(getattr(lead, c) for c in columns), key] for key, lead in leads])
+        self.rewrite_csv()
+
+    def rewrite_csv(self) -> None:
         self.csv_path.unlink(missing_ok=True)
         self._append_csv(self.all_leads())
 

@@ -1,4 +1,5 @@
-import { answer, readObject } from "@/server/http";
+import { audit } from "@/server/audit";
+import { answer, readObject, watched } from "@/server/http";
 import { assertSameSite, SESSION_COOKIE, SESSION_DAYS, join } from "@/server/team";
 
 const cookie = (value: string, seconds: number) => ({
@@ -8,11 +9,17 @@ const cookie = (value: string, seconds: number) => ({
 export function POST(request: Request) {
   let token = "";
   return answer(
-    async () => {
-      assertSameSite(request);
-      token = join(request.headers, await readObject(request));
-      return { joined: true };
-    },
+    () =>
+      watched(
+        request,
+        () => "unknown",
+        async () => {
+          assertSameSite(request);
+          token = join(request.headers, await readObject(request));
+          audit(request, "member", "joined");
+          return { joined: true };
+        },
+      ),
     () => cookie(token, SESSION_DAYS * 86_400),
   );
 }

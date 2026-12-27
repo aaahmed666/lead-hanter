@@ -5,7 +5,10 @@ export const toolDir = () => path.resolve(process.env.LEAD_HUNTER_DIR ?? path.jo
 
 export const dbPath = () => path.join(toolDir(), "data", "leads.db");
 export const configPath = () => path.join(toolDir(), "config.yaml");
-export const pythonPath = () => path.join(toolDir(), ".venv", "bin", "python");
+export const pythonPath = () =>
+  process.platform === "win32"
+    ? path.join(toolDir(), ".venv", "Scripts", "python.exe")
+    : path.join(toolDir(), ".venv", "bin", "python");
 export const settingsPath = () => path.join(toolDir(), "data", "settings.json");
 /** The daily tasks and their history. */
 export const tasksPath = () => path.join(toolDir(), "data", "tasks.json");
@@ -15,4 +18,9 @@ export const telegramSessionPath = () => path.join(toolDir(), "data", "telegram.
 export const teamPath = () => path.join(toolDir(), "data", "team.json");
 /** The public address, while `pnpm share` runs. */
 export const sharePath = () => path.join(toolDir(), "data", "share.json");
+/** What this machine gave to another, and what it is receiving. Python writes one and reads the other. */
+export const bundlePath = () => path.join(toolDir(), "data", "handoff.zip");
+export const incomingPath = () => path.join(toolDir(), "data", "incoming.zip");
+/** Who entered, who was refused, and what the owner changed. */
+export const auditPath = () => path.join(toolDir(), "logs", "security.log");
 export const envPath = () => path.join(toolDir(), ".env");

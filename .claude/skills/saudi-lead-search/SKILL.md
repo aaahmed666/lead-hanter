@@ -25,7 +25,8 @@ Output is `[found, relevant, requests] status phrase`. Keep a phrase with releva
 ## One agent per platform
 - `search_agents` in `config.yaml` lists the platforms in the order they search, with `every_hours` and, if needed, `engines`. An agent owns the phrases whose `site:` is its platform (`src/platforms.py`), and it saves and alerts before the next one starts.
 - Run one alone: `.venv/bin/python main.py --interactive --agent x`, or its button on the dashboard's search page.
-- Bing ignores `site:` (24 Dec 2026: LinkedIn, Discord and TikTok phrases returned the same TikTok page), so it is asked only when DuckDuckGo does not answer, and never for X. Google showed a CAPTCHA on the first search.
+- DuckDuckGo is the only engine. Bing was removed on 27 Dec 2026: it ignores `site:`, and gave 8 CAPTCHAs in 268 searches against 6 in 1,724. The Tavily API was tried and removed the same day: on X it returned offices and university news, no student requests.
+- Never switch browser, profile or address to get past a CAPTCHA. The user solves it; the tool rings, and writes to the Telegram alerts chat.
 - A browser per platform is not faster: they all ask the same engine from one address, and the CAPTCHA comes sooner.
 
 ## What to expect
