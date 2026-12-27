@@ -489,7 +489,9 @@
     "test": "Send a test message",
     "testSent": "Test message sent",
     "summary": "Send the summary now",
-    "summarySent": "The summary and the requests are in Telegram"
+    "summarySent": "The summary and the requests are in Telegram",
+    "asks": "Send the provider messages now",
+    "asksSent": "The ready messages are in the group. Send them yourself."
   },
   "team": {
     "title": "Who works with you",
@@ -581,6 +583,21 @@
     "price": "Price in riyals",
     "days": "Days",
     "savePrice": "Save price",
-    "refused": "Refused or no answer"
+    "refused": "Refused or no answer",
+    "askedTitle": "Who we wrote to",
+    "askedEmpty": "No message recorded yet. Press “I sent it” after each message, and they show here.",
+    "askedHint_one": "{{formatted}} provider. Open the ad to follow up.",
+    "askedHint_other": "{{formatted}} providers, latest first. Open the ad to follow up.",
+    "askedBy": "{{name}} wrote {{when}}",
+    "remindedWhen": "reminded {{when}}",
+    "openAd": "Open the ad",
+    "inDays_one": "{{formatted}} day",
+    "inDays_other": "{{formatted}} days",
+    "status": {
+      "new": "New",
+      "asked": "Waiting for an answer",
+      "quoted": "Gave a price",
+      "closed": "Closed"
+    }
   }
 }

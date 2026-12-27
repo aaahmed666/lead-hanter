@@ -157,7 +157,7 @@ test("an added task is ticked, stays after a reload, and is deleted", async ({ p
 
 test("a provider is asked by hand, and the pasted answer becomes a price", async ({ page }, info) => {
   await open(page, "/prices");
-  const row = page.locator("li", { hasText: `تصميم بوربوينت ${screen(info)}` });
+  const row = page.locator("li", { hasText: `تصميم بوربوينت ${screen(info)}` }).first();
   await expect(row.getByRole("radio", { name: "PowerPoint deck" })).toBeChecked();
   await expect(row.getByRole("link", { name: "Copy and open the ad" })).toHaveAttribute("href", /x\.com/);
   await row.getByRole("button", { name: "I sent it" }).click();
@@ -167,6 +167,9 @@ test("a provider is asked by hand, and the pasted answer becomes a price", async
   await expect(row.getByLabel("Price in riyals")).toHaveValue("250");
   await expect(row.getByLabel("Days")).toHaveValue("3");
   await row.getByRole("button", { name: "Save price" }).click();
-  await expect(row).toHaveCount(0);
+  // It leaves the waiting list and stays in the record of who we wrote to.
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("Gave a price");
+  await expect(row).toContainText("SAR 250");
   await expect(page.getByRole("row", { name: /PowerPoint deck/ })).toContainText("SAR 250");
 });

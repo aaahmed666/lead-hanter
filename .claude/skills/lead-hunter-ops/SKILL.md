@@ -20,13 +20,14 @@ description: Running, changing, testing or pushing the lead-hunter tool and its 
 - `src/bot.py` (`main.py --bot`, kept running by the dashboard) takes the buttons under each request, notes written as a reply to a card, and messages students send to the bot. It alerts the group and never answers the student: the user wants to answer by hand.
 - Telegram allows one listener per bot: never run a second `--bot` or call `getUpdates` while the dashboard runs.
 - Daily summary at 21:00 Saudi time, or from the button on the search page.
+- Provider cards at 10:00 Saudi time, or from the button on the search page: a ready price question per advertiser, to the team's group only. After sending it by hand, press «بعتله»; paste the answer as a reply to the card.
 
 ## Staying on
-- `autostart-mac.command` installs a login item that runs `run/keep-alive.mjs`: it checks the pages and the link every minute, starts again what stopped, and sends the owner the new links. `autostart-mac.command off` removes it. Log: `logs/keep-alive.log`.
+- `autostart-mac.command` installs a login item that runs `run/keep-alive.mjs`: it checks the pages and the link every minute, starts again what stopped or froze (a freeze takes about three minutes), and sends the owner the new links. `autostart-mac.command off` removes it. Log: `logs/keep-alive.log`.
 - With it on, do not start the dashboard by hand. To load new code: build, then `launchctl kickstart -k gui/$(id -u)/com.lead-hunter.keep-alive`.
 
 ## Prices
-- `/prices`: advertisers found by the search, a ready message, and the price per task. The person sends. Never automate it: WhatsApp needs consent first, and Telegram limits accounts that write to strangers.
+- `/prices`: advertisers found by the search, a ready message, and the price per task. «من راسلناهم» lists who was written to, when, and what they answered. The person sends. Never automate it: WhatsApp needs consent first, and Telegram limits accounts that write to strangers.
 
 ## Two machines
 - One machine works at a time. The search page moves the work with a file (`src/handoff.py`, `dashboard/src/server/handoff.ts`); keys, team links and the Telegram session never go in it.

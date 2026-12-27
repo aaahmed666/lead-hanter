@@ -49,4 +49,6 @@ export interface PricesPage {
   due: Provider[];
   waiting: Provider[];
   quoted: Provider[];
+  /** Everyone a person wrote to, the last one first, whatever came of it. */
+  asked: Provider[];
 }

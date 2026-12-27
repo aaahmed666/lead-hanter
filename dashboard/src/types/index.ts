@@ -1,3 +1,5 @@
+export type * from "./automation";
+
 export const FEEDBACKS = ["good", "ad", "irrelevant"] as const;
 export type Feedback = (typeof FEEDBACKS)[number];
 
@@ -134,20 +136,6 @@ export interface QuickAddResult {
   lead: Lead;
 }
 
-export interface Automation {
-  auto_search: boolean;
-  every_hours: number;
-  /** Set in .env. The values never reach the page. */
-  telegram_ready: boolean;
-  youtube_ready: boolean;
-  /** Reads the student groups the user joined on Telegram. */
-  telegram_reader: WorkerState;
-  /** Takes the presses and notes from the Telegram cards. */
-  telegram_bot: WorkerState;
-}
-
-export type WorkerState = "running" | "stopped" | "signed_out";
-
 export type TaskKind = "requests" | "replies" | "content" | "review" | "custom";
 export interface DailyTask {
   id: string;
@@ -244,6 +232,3 @@ export interface SearchRun {
   ok: boolean | null;
   added: number;
 }
-
-export type TelegramStep =
-  { step: "token"; token: string } | { step: "start"; code: string } | { step: "test" } | { step: "summary" };

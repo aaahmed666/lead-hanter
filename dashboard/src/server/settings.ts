@@ -9,6 +9,8 @@ interface Settings {
   last_auto_at: string | null;
   /** The Saudi day of the last summary sent to Telegram. */
   last_summary_on: string | null;
+  /** The same for the messages to providers. */
+  last_asks_on: string | null;
   /** When this machine gave the work to another. It neither searches nor saves until it takes it back. */
   handed_over_at: string | null;
 }
@@ -17,6 +19,7 @@ const DEFAULTS: Settings = {
   every_hours: 6,
   last_auto_at: null,
   last_summary_on: null,
+  last_asks_on: null,
   handed_over_at: null,
 };
 

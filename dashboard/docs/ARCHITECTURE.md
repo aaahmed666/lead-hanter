@@ -5,7 +5,7 @@ browser -> src/app/(leads|search|today|pipeline|report)/page.tsx -> src/views ->
 /api/*  -> src/server -> ../data/leads.db (node:sqlite) and ../config.yaml (yaml, comments kept)
 python main.py -> writes leads, contacts and query_runs, reads config.yaml and feedback
 src/server/python.ts -> python main.py --add | --telegram | --alarm (JSON in, JSON out)
-src/instrumentation.ts -> server/scheduler.ts, once a minute: starts a due search, the daily summary, and keeps
+src/instrumentation.ts -> server/scheduler.ts, once a minute: starts a due search, the daily jobs, and keeps
                           `main.py --listen` and `main.py --bot` running (server/worker.ts)
 ```
 
@@ -31,7 +31,7 @@ src/instrumentation.ts -> server/scheduler.ts, once a minute: starts a due searc
 | `GET /api/today`, `/api/pipeline`, `/api/report` | none; the report takes a period                | ranked leads, stages with reminders, counts per platform, group and phrase          | `server_error`                                                                        |
 | `GET`, `POST /api/search-run`                    | none                                           | the state of the search; `POST` starts one                                          | 409 `search_running`, 500 `python_missing`                                            |
 | `GET`, `PUT /api/automation`                     | `auto_search`, `every_hours`                   | the settings, and which services are ready. Never a key                             | 422 `invalid_body`                                                                    |
-| `POST /api/telegram`                             | `step`: `token`, `start`, `test` or `summary`            | `bot`, `code`. Never the token                                                      | `telegram_*`                                                                          |
+| `POST /api/telegram`                             | `step`: `token`, `start`, `test`, `summary` or `asks`    | `bot`, `code`. Never the token                                                      | `telegram_*`                                                                          |
 | `GET`, `POST`, `PATCH`, `DELETE /api/tasks`      | `title`, or `id` and `done`                    | today's tasks and the days before them                                              | 404 `task_not_found`, 422 `invalid_task`, `tasks_full`                                |
 | `GET`, `PATCH /api/prices` | `id` and `action`: `asked`, `reminded`, `quoted`, `closed`, `reopened` | `PricesPage`: price per task, who to ask today, who has not answered | 404 `provider_not_found`, 409 `provider_taken`, 422 `invalid_price` |
 | `POST /api/alarm`                                | none                                           | plays the CAPTCHA alarm for five seconds                                            | `alarm_failed`                                                                        |
@@ -56,8 +56,8 @@ Every route also answers 401 `signed_out` to someone from outside without a sess
 - Telegram cards (`../src/cards.py`): each strong request is one message with a draft and three buttons. `../src/bot.py` records the press, takes a reply to a card as a note, and tells the group when a student writes to the bot. It never answers a student. Only the team's chat can press. The draft texts are in `lib/replyDrafts.json`, read by both sides.
 - Notes from Telegram also go to `../data/lessons.md`, which the `saudi-lead-search` skill reads before changing phrases or scores.
 - The daily summary (`lib/summary.ts`, 21:00 Saudi time) goes to the group with up to ten waiting requests that were never sent as cards.
-- Providers are ads the search already finds, plus `provider_queries` once a day (`../src/providers.py`). One row per advertiser, without a number. `/prices` prepares the message; a person sends it. Ten a day at most, and one reminder.
-- `../run/keep-alive.mjs` checks the pages and the outside link every minute from another process, and starts again what stopped.
+- Providers are ads the search already finds, plus `provider_queries` once a day (`../src/providers.py`). One row per advertiser, without a number. `/prices` prepares the message; a person sends it. Ten a day at most, and one reminder. `server/dailyJobs.ts` also puts the day's messages in the team's group at 10:00 Saudi time, with buttons for sent and unsuitable; a reply to that card is kept as the provider's note. Those written to stay listed on `/prices`.
+- `../run/keep-alive.mjs` checks the pages and the outside link every minute from another process, and starts again what stopped or no longer answers.
 - Each day of `/tasks` starts from the plan in `lib/dailyPlan.ts`, by Saudi time, and is kept in `../data/tasks.json`. The last task done closes it. Tasks people added and did not finish move to the next day.
 - A contact exists only when a student gave it with consent. It is kept in its own table and can be deleted alone. Contacts are never collected from posts.
 - The CAPTCHA alarm (`../src/alarm.py`) only calls the user. The user solves the CAPTCHA.

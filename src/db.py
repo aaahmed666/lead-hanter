@@ -200,6 +200,24 @@ class LeadStore:
             self.conn.execute(f"UPDATE leads SET {', '.join(f'{c} = ?' for c in values)} WHERE id = ?",
                               [*values.values(), lead_id])
 
+    def provider(self, provider_id: str) -> dict | None:
+        row = self.conn.execute("SELECT * FROM providers WHERE id = ?", (provider_id,)).fetchone()
+        return dict(row) if row else None
+
+    def answer_provider(self, provider_id: str, task: str | None, by: str) -> bool:
+        """أرسل المستخدم الرسالة، أو استبعد المعلن إذا كانت task فارغة. False إذا سبقه زميله."""
+        with self.conn:
+            if task is None:
+                sql, values = "UPDATE providers SET status = 'closed'", ()
+            else:
+                sql = "UPDATE providers SET status = 'asked', task = ?, asked_at = ?, asked_by = ?"
+                values = (task, utc_now(), by)
+            return self.conn.execute(f"{sql} WHERE id = ? AND status = 'new'", (*values, provider_id)).rowcount == 1
+
+    def note_provider(self, provider_id: str, note: str) -> None:
+        with self.conn:
+            self.conn.execute("UPDATE providers SET note = ? WHERE id = ?", (note, provider_id))
+
     def save_card(self, chat_id: str, message_id: int, lead_id: str) -> None:
         with self.conn:
             self.conn.execute("INSERT OR REPLACE INTO cards VALUES (?, ?, ?)", (str(chat_id), message_id, lead_id))

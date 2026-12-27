@@ -25,6 +25,9 @@ export function WaitingCard({ provider, due }: { provider: Provider; due: boolea
       </p>
       {due && <MessageBox text={REMINDER} url={provider.url} />}
       <QuoteForm
+        // An answer that arrives from Telegram fills the form again.
+        key={provider.note}
+        answer={provider.note ?? ""}
         saving={running === "quoted"}
         onSave={(quote) => change({ id, action: "quoted", ...quote })}
       />

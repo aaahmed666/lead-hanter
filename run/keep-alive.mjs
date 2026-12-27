@@ -10,11 +10,16 @@ const PORT = process.env.PORT ?? "3010";
 const PAGE = `http://127.0.0.1:${PORT}`;
 const EVERY_MS = 60_000;
 const ANSWER_MS = 20_000;
+/** After a check that failed, look again soon. */
+const RECHECK_MS = 10_000;
 const FAILS = 3;
+/** A new link ends the old ones, so a slow connection gets time to come back. */
+const LINK_FAILS = 12;
 /** The first start installs and builds. A new address takes a while to open. */
 const START_MS = 10 * 60_000;
 const LINK_START_MS = 2 * 60_000;
 const SEARCH_STALE_MS = 3 * 3_600_000;
+const ONLINE = "https://www.cloudflare.com/cdn-cgi/trace";
 const SHARE = path.join(ROOT, "data", "share.json");
 const TOLD = path.join(ROOT, "data", "told-link");
 const isWindows = process.platform === "win32";
@@ -67,14 +72,17 @@ function tellOwner(text) {
   });
 }
 
-/** One program that is started, checked, and started again after three checks without an answer. */
-function service(name, script, check, startMs) {
+/** One program that is started, checked, and started again after some checks without an answer. */
+function service(name, script, check, startMs, maxFails) {
   let child = null;
   let startedAt = 0;
   let fails = 0;
   let wasDown = false;
+  /** Answered since it was started, so it needs no more time to start. */
+  let hasAnswered = false;
   const start = () => {
     startedAt = Date.now();
+    hasAnswered = false;
     log(`starting ${name}`);
     const one = spawn(process.execPath, [path.join(ROOT, script)], {
       cwd: path.join(ROOT, "dashboard"),
@@ -93,17 +101,19 @@ function service(name, script, check, startMs) {
     async tend() {
       if (await check()) {
         fails = 0;
+        hasAnswered = true;
         if (wasDown) await tellOwner(`${name}: رجع يشتغل.`);
         wasDown = false;
         return true;
       }
-      if (child && Date.now() - startedAt < startMs) return false;
-      if (child && ++fails < FAILS) return false;
+      if (child && !hasAnswered && Date.now() - startedAt < startMs) return false;
+      if (child && ++fails < maxFails) return false;
       if (startedAt && !wasDown) {
         wasDown = true;
         await tellOwner(`${name}: وقف، وبشغّله تاني دلوقتي.`);
       }
       fails = 0;
+      log(`${name} does not answer`);
       if (child) child.kill();
       else start();
       return false;
@@ -117,7 +127,8 @@ const dashboard = service(
   async () =>
     (await statusOf(`${PAGE}/api/today`)) === 200 &&
     (await statusOf(`${PAGE}/today`)) === 200,
-  START_MS
+  START_MS,
+  FAILS
 );
 // 401 is the right answer from outside: the page is there, and asks who is it.
 const link = service(
@@ -125,9 +136,13 @@ const link = service(
   "dashboard/scripts/share.mjs",
   async () => {
     const url = shareUrl();
-    return url !== null && (await statusOf(`${url}/api/today`)) === 401;
+    if (url === null) return false;
+    const status = await statusOf(`${url}/api/today`);
+    // No answer at all while the internet is down says nothing about the link.
+    return status === 401 || (status === 0 && !(await statusOf(ONLINE)));
   },
-  LINK_START_MS
+  LINK_START_MS,
+  LINK_FAILS
 );
 
 /** The address changes at each start, so the old links end. */
@@ -170,10 +185,13 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
     setTimeout(() => process.exit(0), 3_000);
   });
 while (!ending) {
-  if ((await dashboard.tend()) && !ending) {
+  let isWell = await dashboard.tend();
+  if (isWell && !ending) {
     await checkSearch();
-    if ((await ask("/team"))?.members.length && (await link.tend()))
-      await sendNewLinks();
+    if ((await ask("/team"))?.members.length) {
+      isWell = await link.tend();
+      if (isWell) await sendNewLinks();
+    }
   }
-  await new Promise((resolve) => setTimeout(resolve, EVERY_MS));
+  await new Promise((resolve) => setTimeout(resolve, isWell ? EVERY_MS : RECHECK_MS));
 }

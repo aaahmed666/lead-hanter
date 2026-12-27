@@ -196,3 +196,44 @@ def test_links_go_to_the_owner_alone(sent):
     assert sent[-1][1]["chat_id"] == "7"
     no_owner = Secrets(telegram_bot_token="t", telegram_chat_id="-100")
     assert telegram_setup.run({"step": "owner", "text": "رابط"}, no_owner) == {"error": "telegram_not_ready"}
+
+
+AD = Lead("x", "تدقيق لغوي <معتمد>", "https://x.com/shop/status/1")
+
+
+@pytest.fixture
+def ask(bot, sent):
+    bot.store.save_providers([("x-shop", AD)])
+    data = {"step": "asks", "asks": [{"id": "x-shop", "task": "D", "message": "كم السعر؟"}]}
+    assert telegram_setup.run(data, SECRETS, store=bot.store) == {"sent": True, "cards": 1}
+    assert telegram_setup.run(data, SECRETS, store=bot.store) == {"sent": True, "cards": 0}
+    return sent[-1][1]
+
+
+def press_provider(action, user=OWNER):
+    return {"callback_query": {"id": "q", "data": f"{action}:x-shop", "from": user,
+                               "message": {"message_id": 102, "chat": GROUP}}}
+
+
+def test_a_provider_message_goes_to_the_team_and_never_to_the_provider(bot, sent, ask):
+    assert ask["chat_id"] == "-100" and "<code>كم السعر؟</code>" in ask["text"] and "&lt;معتمد&gt;" in ask["text"]
+    assert {json["chat_id"] for name, json in sent if name == "sendMessage"} == {"-100"}
+    assert all(len(b["callback_data"].encode()) <= 64 for b in ask["reply_markup"]["inline_keyboard"][1])
+
+
+def test_who_wrote_to_a_provider_is_recorded_once(bot, sent, ask):
+    bot.handle(press_provider("askD", MATE))
+    bot.handle(press_provider("askD"))
+    bot.handle(press_provider("unfit"))
+    saved = bot.store.provider("x-shop")
+    assert (saved["status"], saved["task"], saved["asked_by"]) == ("asked", "D", "Atef") and saved["asked_at"]
+    bot.handle(note("السعر 200 ريال، رقمي 0551234567", reply_to=102))
+    assert bot.store.provider("x-shop")["note"] == "السعر 200 ريال، رقمي [محذوف]"
+    assert "الأسعار" in sent[-1][1]["text"] and not bot.lessons_path.exists()
+
+
+def test_a_provider_can_be_put_aside(bot, ask):
+    bot.handle(press_provider("askZ"))
+    assert bot.store.provider("x-shop")["status"] == "new"
+    bot.handle(press_provider("unfit"))
+    assert bot.store.provider("x-shop")["status"] == "closed"

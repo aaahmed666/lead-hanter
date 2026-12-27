@@ -10,6 +10,7 @@ import { formatNumber } from "@/lib/format";
 import { usePrices } from "@/services/prices";
 import type { PricesPage } from "@/types/providers";
 import { AskCard } from "./AskCard";
+import { AskedList } from "./AskedList";
 import { PriceTable } from "./PriceTable";
 import { WaitingCard } from "./WaitingCard";
 
@@ -60,7 +61,7 @@ function PricesSkeleton() {
 }
 
 export function PricesView() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const page = usePrices();
   if (page.isPending) return <PricesSkeleton />;
   if (page.isError)
@@ -69,7 +70,7 @@ export function PricesView() {
         <ErrorMessage error={page.error} onRetry={() => void page.refetch()} retrying={page.isFetching} />
       </Card>
     );
-  const { prices, due, waiting } = page.data;
+  const { prices, due, waiting, asked } = page.data;
   return (
     <div className="flex flex-col gap-6">
       <PageHeader icon={<HandCoins />} title={t("prices.title")}>
@@ -95,6 +96,19 @@ export function PricesView() {
         </Section>
       )}
       <AskSection {...page.data} />
+      <Section
+        title={t("prices.askedTitle")}
+        hint={
+          asked.length
+            ? t("prices.askedHint", {
+                count: asked.length,
+                formatted: formatNumber(asked.length, i18n.language),
+              })
+            : t("prices.askedEmpty")
+        }
+      >
+        {asked.length > 0 && <AskedList asked={asked} />}
+      </Section>
     </div>
   );
 }
