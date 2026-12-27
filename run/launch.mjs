@@ -18,6 +18,7 @@ const PORT = process.env.PORT ?? "3010";
 const PAGE = `http://127.0.0.1:${PORT}`;
 const PNPM = "npx --yes pnpm@10.33.4";
 const RESTART_MS = 5_000;
+const KILL_MS = 5_000;
 const isWindows = process.platform === "win32";
 const venvPython = path.join(
   ROOT,
@@ -168,6 +169,8 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
   process.once(signal, () => {
     ending = true;
     child?.kill();
+    // A server that hangs does not hear the polite signal.
+    setTimeout(() => child?.kill("SIGKILL"), KILL_MS);
   });
 serve();
 // The Mac does not fall asleep by itself while this runs. On Windows, turn sleep off in the settings.

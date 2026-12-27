@@ -8,12 +8,12 @@ import time
 from html import escape
 from pathlib import Path
 
-from .cards import ACTIONS, card_text, keyboard
+from .cards import ACTIONS, PROVIDER, TASKS, card_text, keyboard, provider_keyboard, provider_text
 from .config import ROOT, Secrets
 from .db import LeadStore
 from .http import RequestFailed
 from .lessons import remember
-from .models import utc_now
+from .models import clean, utc_now
 from .notifier import call, send_text
 from .single import only_one, when_dashboard_stops
 
@@ -61,6 +61,8 @@ class Bot:
         if not self.is_team_chat(message.get("chat") or {}):
             return
         action, _, lead_id = str(query.get("data", "")).partition(":")
+        if action == "unfit" or (action[:3] == "ask" and action[3:] in tuple(TASKS)):
+            return self.on_provider(query, action, lead_id)
         found = self.store.get(lead_id)
         if action not in DECISIONS or not found:
             return self.answer(query, "الطلب ده مش موجود.")
@@ -75,6 +77,20 @@ class Bot:
         if action != "undo" and before["status"] in STAGES:
             state = ACTIONS["replied"]
         self.redraw(message, lead, state)
+
+    def on_provider(self, query: dict, action: str, provider_id: str) -> None:
+        """المستخدم هو من أرسل للمعلن؛ هنا يُسجَّل ذلك فقط."""
+        provider, message = self.store.provider(provider_id), query["message"]
+        if not provider:
+            return self.answer(query, "المعلن ده مش موجود.")
+        user = query["from"]
+        name = user.get("first_name", "")
+        by = OWNER if str(user["id"]) == self.secrets.telegram_owner_chat_id else name
+        done = self.store.answer_provider(provider_id, None if action == "unfit" else action[3:], by)
+        self.answer(query, "اتسجل" if done else "اتسجل قبل كده.")
+        state = "✖️ مش مناسب" if action == "unfit" else f"✅ اتبعتله: {name}. لما يرد، الصق رده كرد على الرسالة دي."
+        if done:
+            self.edit(message, provider_text(provider, "", state), provider_keyboard(provider))
 
     def _values(self, action: str, user: dict, before: dict) -> dict:
         values = dict(DECISIONS[action])
@@ -91,9 +107,12 @@ class Bot:
             log.info("telegram: لم يظهر الرد على الزر: %s", exc)
 
     def redraw(self, message: dict, lead, state: str) -> None:
+        self.edit(message, card_text(lead, state), keyboard(lead, bool(state)))
+
+    def edit(self, message: dict, text: str, buttons: dict) -> None:
         try:
             call("editMessageText", self.secrets, chat_id=message["chat"]["id"], message_id=message["message_id"],
-                 text=card_text(lead, state), parse_mode="HTML", reply_markup=keyboard(lead, bool(state)),
+                 text=text, parse_mode="HTML", reply_markup=buttons,
                  link_preview_options={"is_disabled": True})
         except RequestFailed as exc:  # لم يتغير شيء، أو الرسالة قديمة
             log.info("telegram: لم تتغير الرسالة: %s", exc)
@@ -112,13 +131,19 @@ class Bot:
         chat_id, text = message["chat"]["id"], (message.get("text") or "").strip()
         card = (message.get("reply_to_message") or {}).get("message_id")
         lead_id = self.store.lead_of_card(chat_id, card) if card and text else None
+        if lead_id and lead_id.startswith(PROVIDER):
+            self.store.note_provider(lead_id.removeprefix(PROVIDER), clean(text)[:MAX_TEXT])
+            return self.confirm(message, "اتسجل الرد. راجع السعر واحفظه من صفحة «الأسعار».")
         found = self.store.get(lead_id) if lead_id else None
         if not found:
             return
         lead, before = found
         note = remember(self.lessons_path, lead, before, text)
         self.store.decide(lead.id, note="\n".join(filter(None, (before["note"], note)))[-1000:])
-        send_text("اتسجلت الملاحظة.", self.secrets, str(chat_id),
+        self.confirm(message, "اتسجلت الملاحظة.")
+
+    def confirm(self, message: dict, text: str) -> None:
+        send_text(text, self.secrets, str(message["chat"]["id"]),
                   reply_parameters={"message_id": message["message_id"]})
 
     def on_business(self, message: dict) -> None:

@@ -18,6 +18,8 @@ export const MAX_PRICE = 100_000;
 export const MAX_TASK_DAYS = 365;
 /** The Saudi hour of the Telegram summary, and how many waiting requests go with it. */
 export const SUMMARY_HOUR = 21;
+/** The Saudi hour when the messages for the day's providers reach the group. */
+export const ASKS_HOUR = 10;
 export const SUMMARY_CARDS = 10;
 export const COOKIES = { LANG: "lh-lang", THEME: "lh-theme" } as const;
 export const DAY_MS = 86_400_000;

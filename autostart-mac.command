@@ -5,6 +5,8 @@ ROOT="$(pwd)"
 NAME="com.lead-hunter.keep-alive"
 PLIST="$HOME/Library/LaunchAgents/$NAME.plist"
 launchctl bootout "gui/$(id -u)/$NAME" 2>/dev/null
+# The old one needs a few seconds to close what it runs; until then the new one is refused.
+for _ in $(seq 60); do launchctl print "gui/$(id -u)/$NAME" >/dev/null 2>&1 || break; sleep 0.5; done
 if [ "$1" = "off" ]; then rm -f "$PLIST"; echo "Off."; exit 0; fi
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 if [ -s "$HOME/.nvm/nvm.sh" ]; then . "$HOME/.nvm/nvm.sh" && nvm use 22 >/dev/null; fi
@@ -24,4 +26,5 @@ cat > "$PLIST" <<XML
   <key>StandardErrorPath</key><string>$ROOT/logs/keep-alive.log</string>
 </dict></plist>
 XML
-launchctl bootstrap "gui/$(id -u)" "$PLIST" && echo "On: lead-hunter starts with this Mac and stays on. To turn it off: autostart-mac.command off"
+launchctl bootstrap "gui/$(id -u)" "$PLIST" || { echo "It did not start. Open this file again."; exit 1; }
+echo "On: lead-hunter starts with this Mac and stays on. To turn it off: autostart-mac.command off"

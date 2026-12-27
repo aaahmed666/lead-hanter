@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, PATCH } from "@/app/api/prices/route";
 import { POST as telegram } from "@/app/api/telegram/route";
 import type { PricesPage } from "@/types/providers";
-import { isSummaryDue, sendDueSummary } from "./dailySummary";
+import { isJobDue, runDailyJobs } from "./dailyJobs";
 import { writeSettings } from "./settings";
 import { botState, keepBot, stopBot } from "./telegramBot";
 
@@ -54,7 +54,7 @@ afterEach(async () => {
   await stopBot();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
-  for (const key of ["leadHunterWorkers", "leadHunterSummaryTry"]) Reflect.deleteProperty(globalThis, key);
+  for (const key of ["leadHunterWorkers", "leadHunterDailyTries"]) Reflect.deleteProperty(globalThis, key);
   rmSync(dir, { recursive: true });
 });
 
@@ -66,6 +66,7 @@ describe("prices", () => {
     });
     const [, asked] = await change({ id: "p-1", action: "asked", task: "D" });
     expect(asked).toMatchObject({ queue: [], left_today: 9, waiting: [{ id: "p-1", asked_by: "owner" }] });
+    expect(asked.asked.map((one) => one.id)).toEqual(["p-1"]);
     const [, quoted] = await change({ id: "p-1", action: "quoted", price: 250, days: null });
     expect(quoted.prices[3]).toMatchObject({ quotes: 1, median: 250 });
     expect((await change({ id: "p-1", action: "reopened" }))[1].queue[0]).toMatchObject({ price: null });
@@ -98,24 +99,37 @@ describe("the daily summary", () => {
   const evening = Date.parse("2026-12-27T18:05:00Z"); // 21:05 in Riyadh
   it("goes once a day, in the evening, with the requests that wait", async () => {
     fakePython(`cat > stdin; echo run >> runs; echo '{"sent":true,"cards":1}'`);
-    expect(isSummaryDue(evening)).toBe(false);
+    expect(isJobDue("summary", evening)).toBe(false);
     linkBot();
-    expect(isSummaryDue(evening - 3_600_000)).toBe(false);
-    await sendDueSummary(evening);
+    writeSettings({ last_asks_on: "2026-12-27" });
+    expect(isJobDue("summary", evening - 3_600_000)).toBe(false);
+    await runDailyJobs(evening);
     expect(JSON.parse(readFileSync(file("stdin"), "utf8"))).toMatchObject({ step: "daily", leads: ["x-1"] });
-    await sendDueSummary(evening + 3_600_000);
+    await runDailyJobs(evening + 3_600_000);
     expect(readFileSync(file("runs"), "utf8")).toBe("run\n");
-    expect(isSummaryDue(evening + 24 * 3_600_000)).toBe(true);
+    expect(isJobDue("summary", evening + 24 * 3_600_000)).toBe(true);
   });
   it("is tried again after a failure, but not every minute", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     fakePython("exit 1");
     linkBot();
-    await sendDueSummary(evening);
-    expect(isSummaryDue(evening + 60_000)).toBe(false);
-    expect(isSummaryDue(evening + 15 * 60_000)).toBe(true);
+    await runDailyJobs(evening);
+    expect(isJobDue("summary", evening + 60_000)).toBe(false);
+    expect(isJobDue("summary", evening + 15 * 60_000)).toBe(true);
     writeSettings({ handed_over_at: "2026-12-27" });
-    expect(isSummaryDue(evening + 15 * 60_000)).toBe(false);
+    expect(isJobDue("summary", evening + 15 * 60_000)).toBe(false);
+  });
+  it("brings the messages for the providers in the morning", async () => {
+    fakePython(`cat > stdin; echo '{"sent":true,"cards":1}'`);
+    linkBot();
+    const morning = Date.parse("2026-12-27T07:00:00Z");
+    expect(isJobDue("asks", morning - 1)).toBe(false);
+    await runDailyJobs(morning);
+    expect(JSON.parse(readFileSync(file("stdin"), "utf8"))).toMatchObject({
+      step: "asks",
+      asks: [{ id: "p-1", task: "D", message: expect.stringContaining("10,000 كلمة") as string }],
+    });
+    expect(isJobDue("asks", morning + 3_600_000)).toBe(false);
   });
   it("is sent now when asked from the settings", async () => {
     fakePython(`cat > stdin; echo '{"sent":true,"cards":3}'`);

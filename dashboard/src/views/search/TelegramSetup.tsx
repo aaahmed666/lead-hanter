@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardList, Send } from "lucide-react";
+import { ClipboardList, HandCoins, Send } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -10,12 +10,14 @@ import { useTelegramStep } from "@/services/automation";
 
 const BOT_FATHER = "https://t.me/BotFather";
 
-function SendNow({ step }: { step: "test" | "summary" }) {
+const SEND_ICONS = { test: <Send />, summary: <ClipboardList />, asks: <HandCoins /> };
+
+function SendNow({ step }: { step: "test" | "summary" | "asks" }) {
   const { t } = useTranslation();
   const send = useTelegramStep();
   return (
     <Button
-      icon={step === "test" ? <Send /> : <ClipboardList />}
+      icon={SEND_ICONS[step]}
       loading={send.isPending}
       onClick={() =>
         send.mutate(
@@ -71,6 +73,7 @@ export function TelegramSetup({ ready }: { ready: boolean }) {
     return (
       <div className="flex flex-wrap gap-2">
         <SendNow step="summary" />
+        <SendNow step="asks" />
         <SendNow step="test" />
       </div>
     );

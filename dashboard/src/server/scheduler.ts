@@ -1,5 +1,5 @@
 import { readSearchRun, startSearchRun } from "./searchRun";
-import { sendDueSummary } from "./dailySummary";
+import { runDailyJobs } from "./dailyJobs";
 import { readSettings, writeSettings } from "./settings";
 import { keepBot } from "./telegramBot";
 import { keepReading } from "./telegramReader";
@@ -45,7 +45,7 @@ export function startScheduler() {
   shared.leadHunterTimer = setInterval(() => {
     keepWorking();
     tick();
-    void sendDueSummary();
+    void runDailyJobs();
   }, TICK_MS);
   shared.leadHunterTimer.unref();
 }

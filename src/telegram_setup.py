@@ -5,6 +5,7 @@ from pathlib import Path
 
 from dotenv import set_key
 
+from .cards import PROVIDER, TASKS, provider_keyboard, provider_text
 from .config import ROOT, Secrets
 from .db import LeadStore
 from .http import RequestFailed, request_json
@@ -12,6 +13,7 @@ from .notifier import send_digest
 
 ENV_PATH = ROOT / ".env"
 MAX_TEXT = 3900
+MAX_ASK = 1500
 TOKEN_RE = re.compile(r"\d{6,12}:[\w-]{30,50}")
 WELCOME = "تم الربط. ستصلك هنا الطلبات القوية فور أن تجدها الأداة."
 TEST = "رسالة تجربة: التنبيهات تعمل."
@@ -77,6 +79,24 @@ def send_daily(data: dict, secrets: Secrets, store: LeadStore) -> dict:
     return {"sent": True, "cards": send_digest([one[0] for one in found if one], secrets, store)}
 
 
+def send_asks(data: dict, secrets: Secrets, store: LeadStore) -> dict:
+    """رسائل جاهزة إلى الجروب، ليرسلها المستخدم بنفسه إلى المعلنين. لا يصل شيء إلى المعلن من هنا."""
+    if not secrets.telegram_bot_token or not secrets.telegram_chat_id:
+        raise SetupError("telegram_not_ready")
+    sent = 0
+    for ask in data.get("asks") or []:
+        provider, card = store.provider(str(ask.get("id"))), f"{PROVIDER}{ask.get('id')}"
+        if not provider or provider["status"] != "new" or store.has_card(card) or ask.get("task") not in tuple(TASKS):
+            continue
+        message = _call(secrets.telegram_bot_token, "sendMessage", chat_id=secrets.telegram_chat_id,
+                        text=provider_text(provider, str(ask.get("message", ""))[:MAX_ASK]), parse_mode="HTML",
+                        reply_markup=provider_keyboard(provider, ask["task"]),
+                        link_preview_options={"is_disabled": True})
+        store.save_card(secrets.telegram_chat_id, message["message_id"], card)
+        sent += 1
+    return {"sent": True, "cards": sent}
+
+
 def tell_owner(data: dict, secrets: Secrets) -> dict:
     """للمالك وحده: فيها روابط دخول."""
     if not secrets.telegram_bot_token or not secrets.telegram_owner_chat_id:
@@ -95,6 +115,8 @@ def run(data: dict, secrets: Secrets, path: Path = ENV_PATH, store: LeadStore | 
             return link_chat(str(data.get("code", "")), secrets, path)
         if step == "daily" and store:
             return send_daily(data, secrets, store)
+        if step == "asks" and store:
+            return send_asks(data, secrets, store)
         if step == "owner":
             return tell_owner(data, secrets)
         return send_test(secrets)

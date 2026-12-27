@@ -84,6 +84,7 @@ export function selectPrices(all: Provider[], now = Date.now()): PricesPage {
     new_total: fresh.length,
     due: asked.filter(isDue),
     waiting: asked.filter((one) => !isDue(one)),
+    asked: all.filter((one) => one.asked_at !== null).toSorted((a, b) => time(b.asked_at) - time(a.asked_at)),
     quoted: inStatus("quoted").toSorted((a, b) => (a.price ?? 0) - (b.price ?? 0)),
   };
 }

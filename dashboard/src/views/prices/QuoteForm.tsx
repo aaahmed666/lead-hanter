@@ -12,21 +12,23 @@ const toText = (value: number | null) => (value === null ? "" : String(value));
 const isIn = (value: number, max: number) => value > 0 && value <= max;
 
 interface QuoteFormProps {
+  /** Their answer, when it was pasted in Telegram. */
+  answer: string;
   saving: boolean;
   onSave: (quote: { price: number; days: number | null }) => void;
 }
 
 /** Paste the answer: the price and the days are read from it, and the user checks them before saving. */
-export function QuoteForm({ saving, onSave }: QuoteFormProps) {
+export function QuoteForm({ answer, saving, onSave }: QuoteFormProps) {
   const { t } = useTranslation();
   const id = useId();
   const priceField = useRef<HTMLInputElement>(null);
-  const [price, setPrice] = useState("");
-  const [days, setDays] = useState("");
+  const [price, setPrice] = useState(() => toText(readAnswer(answer).price));
+  const [days, setDays] = useState(() => toText(readAnswer(answer).days));
   const [invalid, setInvalid] = useState(false);
 
-  const read = (answer: string) => {
-    const found = readAnswer(answer);
+  const read = (pasted: string) => {
+    const found = readAnswer(pasted);
     if (found.price !== null) setPrice(toText(found.price));
     if (found.days !== null) setDays(toText(found.days));
   };
@@ -48,6 +50,7 @@ export function QuoteForm({ saving, onSave }: QuoteFormProps) {
         dir="auto"
         rows={2}
         maxLength={LIMITS.POST}
+        defaultValue={answer}
         onChange={(event) => read(event.target.value)}
         className="w-full rounded-lg border border-line bg-sheet p-3"
       />

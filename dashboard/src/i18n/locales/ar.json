@@ -516,7 +516,9 @@
     "test": "أرسل رسالة تجربة",
     "testSent": "أُرسلت رسالة التجربة",
     "summary": "أرسل الملخص الآن",
-    "summarySent": "وصل الملخص والطلبات إلى Telegram"
+    "summarySent": "وصل الملخص والطلبات إلى Telegram",
+    "asks": "أرسل رسائل المعلنين الآن",
+    "asksSent": "وصلت الرسائل الجاهزة إلى الجروب. أرسلها بنفسك."
   },
   "team": {
     "title": "من يعمل معك",
@@ -612,6 +614,29 @@
     "price": "السعر بالريال",
     "days": "الأيام",
     "savePrice": "احفظ السعر",
-    "refused": "رفض أو لم يرد"
+    "refused": "رفض أو لم يرد",
+    "askedTitle": "من راسلناهم",
+    "askedEmpty": "لم تُسجَّل رسالة لأحد بعد. بعد كل رسالة اضغط «أرسلتها»، فيظهر صاحبها هنا.",
+    "askedHint_zero": "لا أحد بعد.",
+    "askedHint_one": "معلن واحد. افتح إعلانه لتتابع معه.",
+    "askedHint_two": "معلنان. افتح الإعلان لتتابع معهما.",
+    "askedHint_few": "{{formatted}} معلنين، الأحدث أولًا. افتح الإعلان لتتابع معه.",
+    "askedHint_many": "{{formatted}} معلنًا، الأحدث أولًا. افتح الإعلان لتتابع معه.",
+    "askedHint_other": "{{formatted}} معلن، الأحدث أولًا. افتح الإعلان لتتابع معه.",
+    "askedBy": "راسله {{name}} {{when}}",
+    "remindedWhen": "ذُكّر {{when}}",
+    "openAd": "افتح الإعلان",
+    "inDays_zero": "{{formatted}} يوم",
+    "inDays_one": "يوم واحد",
+    "inDays_two": "يومان",
+    "inDays_few": "{{formatted}} أيام",
+    "inDays_many": "{{formatted}} يومًا",
+    "inDays_other": "{{formatted}} يوم",
+    "status": {
+      "new": "جديد",
+      "asked": "بانتظار الرد",
+      "quoted": "أعطى سعرًا",
+      "closed": "مغلق"
+    }
   }
 }
