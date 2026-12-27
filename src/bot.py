@@ -8,13 +8,14 @@ import time
 from html import escape
 from pathlib import Path
 
-from .cards import ACTIONS, PROVIDER, TASKS, card_text, keyboard, provider_keyboard, provider_text
+from .cards import ACTIONS, card_text, keyboard
 from .config import ROOT, Secrets
 from .db import LeadStore
 from .http import RequestFailed
 from .lessons import remember
-from .models import clean, utc_now
+from .models import utc_now
 from .notifier import call, send_text
+from .provider_talk import OWNER, PROVIDER, TASKS, US, ask_message, record, show
 from .single import only_one, when_dashboard_stops
 
 log = logging.getLogger(__name__)
@@ -25,7 +26,6 @@ REST_SECONDS = 10
 MAX_TEXT = 600
 # المتحدث نفسه لا يكرر التنبيه مع كل سطر
 QUIET_SECONDS = 600
-OWNER = "owner"
 STAGES = ("replied", "interested", "agreed", "done")
 DECISIONS = {
     "replied": {"status": "replied"},
@@ -80,17 +80,22 @@ class Bot:
 
     def on_provider(self, query: dict, action: str, provider_id: str) -> None:
         """المستخدم هو من أرسل للمعلن؛ هنا يُسجَّل ذلك فقط."""
-        provider, message = self.store.provider(provider_id), query["message"]
-        if not provider:
+        if not self.store.provider(provider_id):
             return self.answer(query, "المعلن ده مش موجود.")
-        user = query["from"]
-        name = user.get("first_name", "")
-        by = OWNER if str(user["id"]) == self.secrets.telegram_owner_chat_id else name
-        done = self.store.answer_provider(provider_id, None if action == "unfit" else action[3:], by)
+        by = self.name_of(query["from"])
+        task = None if action == "unfit" else action[3:]
+        done = self.store.answer_provider(provider_id, task, by, ask_message(task) if task else "")
         self.answer(query, "اتسجل" if done else "اتسجل قبل كده.")
-        state = "✖️ مش مناسب" if action == "unfit" else f"✅ اتبعتله: {name}. لما يرد، الصق رده كرد على الرسالة دي."
-        if done:
-            self.edit(message, provider_text(provider, "", state), provider_keyboard(provider))
+        self.show_provider(provider_id)
+
+    def show_provider(self, provider_id: str) -> None:
+        try:
+            show(provider_id, self.secrets, self.store)
+        except RequestFailed as exc:  # المحادثة محفوظة على أي حال
+            log.warning("telegram: لم تظهر المحادثة في الجروب: %s", exc)
+
+    def name_of(self, user: dict) -> str:
+        return OWNER if str(user.get("id")) == self.secrets.telegram_owner_chat_id else user.get("first_name", "")
 
     def _values(self, action: str, user: dict, before: dict) -> dict:
         values = dict(DECISIONS[action])
@@ -132,8 +137,11 @@ class Bot:
         card = (message.get("reply_to_message") or {}).get("message_id")
         lead_id = self.store.lead_of_card(chat_id, card) if card and text else None
         if lead_id and lead_id.startswith(PROVIDER):
-            self.store.note_provider(lead_id.removeprefix(PROVIDER), clean(text)[:MAX_TEXT])
-            return self.confirm(message, "اتسجل الرد. راجع السعر واحفظه من صفحة «الأسعار».")
+            provider_id = lead_id.removeprefix(PROVIDER)
+            side = record(provider_id, text, self.name_of(message.get("from") or {}), self.store)
+            self.show_provider(provider_id)
+            return self.confirm(message, "اتسجل ردنا في المحادثة." if side == US else
+                                "اتسجل رد المعلن في المحادثة. لو فيه سعر، احفظه من صفحة «الأسعار».")
         found = self.store.get(lead_id) if lead_id else None
         if not found:
             return

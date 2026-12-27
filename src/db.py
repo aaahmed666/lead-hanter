@@ -70,6 +70,15 @@ CREATE TABLE IF NOT EXISTS providers (
     days         REAL,
     note         TEXT
 );
+-- ما كتبناه للمعلن وما رد به، بلا وسائل تواصل. side: us أو them.
+CREATE TABLE IF NOT EXISTS provider_messages (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    provider_id TEXT NOT NULL,
+    at          TEXT NOT NULL,
+    side        TEXT NOT NULL,
+    by          TEXT,
+    text        TEXT NOT NULL
+);
 -- جروبات تيليجرام التي فحصها groups.py: ما انضم إليه، وما تركه وسببه.
 CREATE TABLE IF NOT EXISTS groups (
     username TEXT PRIMARY KEY COLLATE NOCASE,
@@ -213,15 +222,30 @@ class LeadStore:
         row = self.conn.execute("SELECT * FROM providers WHERE id = ?", (provider_id,)).fetchone()
         return dict(row) if row else None
 
-    def answer_provider(self, provider_id: str, task: str | None, by: str) -> bool:
-        """أرسل المستخدم الرسالة، أو استبعد المعلن إذا كانت task فارغة. False إذا سبقه زميله."""
+    def answer_provider(self, provider_id: str, task: str | None, by: str, text: str = "") -> bool:
+        """أرسل المستخدم text، أو استبعد المعلن إذا كانت task فارغة. False إذا سبقه زميله."""
         with self.conn:
             if task is None:
                 sql, values = "UPDATE providers SET status = 'closed'", ()
             else:
                 sql = "UPDATE providers SET status = 'asked', task = ?, asked_at = ?, asked_by = ?"
                 values = (task, utc_now(), by)
-            return self.conn.execute(f"{sql} WHERE id = ? AND status = 'new'", (*values, provider_id)).rowcount == 1
+            done = self.conn.execute(f"{sql} WHERE id = ? AND status = 'new'", (*values, provider_id)).rowcount == 1
+            if done and task is not None:
+                self._insert_message(provider_id, "us", text, by)
+            return done
+
+    def _insert_message(self, provider_id: str, side: str, text: str, by: str | None) -> None:
+        self.conn.execute("INSERT INTO provider_messages (provider_id, at, side, by, text) VALUES (?, ?, ?, ?, ?)",
+                          (provider_id, utc_now(), side, by, text))
+
+    def add_message(self, provider_id: str, side: str, text: str, by: str | None = None) -> None:
+        with self.conn:
+            self._insert_message(provider_id, side, text, by)
+
+    def messages(self, provider_id: str) -> list[dict]:
+        return [dict(row) for row in self.conn.execute(
+            "SELECT at, side, by, text FROM provider_messages WHERE provider_id = ? ORDER BY id", (provider_id,))]
 
     def note_provider(self, provider_id: str, note: str) -> None:
         with self.conn:
@@ -235,6 +259,10 @@ class LeadStore:
         row = self.conn.execute("SELECT lead_id FROM cards WHERE chat_id = ? AND message_id = ?",
                                 (str(chat_id), message_id)).fetchone()
         return row["lead_id"] if row else None
+
+    def cards_of(self, lead_id: str) -> list[tuple[str, int]]:
+        return [tuple(row) for row in self.conn.execute(
+            "SELECT chat_id, message_id FROM cards WHERE lead_id = ?", (lead_id,))]
 
     def has_card(self, lead_id: str) -> bool:
         return self.conn.execute("SELECT 1 FROM cards WHERE lead_id = ?", (lead_id,)).fetchone() is not None

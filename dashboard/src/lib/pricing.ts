@@ -1,28 +1,17 @@
 import type { PricesPage, Provider, TaskCode, TaskPrice } from "@/types/providers";
 import { TASK_CODES } from "@/types/providers";
 import { normalizeArabic } from "./arabic";
+import askTexts from "./askTexts.json";
 import { ASKS_PER_DAY, COMPANY_SHARE, DAY_MS, MIN_QUOTES, REMIND_AFTER_DAYS } from "./constants";
 import { dayOf } from "./saudiTime";
 
-/** One fixed description per task, so every price answers the same question. In Arabic: providers read it. */
-export const TASK_TEXTS: Record<TaskCode, string> = {
-  A: "تحليل استبيان على SPSS: 100 رد، 20 سؤال، 3 فرضيات، مع الجداول وتفسير مكتوب للنتائج.",
-  B: "تصميم عرض بوربوينت من 15 شريحة، والمحتوى جاهز.",
-  C: "تنسيق رسالة من 80 صفحة: عناوين وفهرس تلقائي ومراجع APA.",
-  D: "تدقيق لغوي لنص عربي من 10,000 كلمة.",
-  E: "جلسة شرح SPSS أونلاين لمدة ساعة.",
-  F: "جلسة أونلاين لمدة ساعة لشرح ومراجعة كود كتبه الطالب.",
-};
+/**
+ * One fixed description per task, so every price answers the same question. In Arabic: providers read it.
+ * It asks as any customer does, without the company's name. The bot reads the same file.
+ */
+export const askMessage = (task: TaskCode) => askTexts.ask.replace("{task}", askTexts.tasks[task]);
 
-export const askMessage = (
-  task: TaskCode,
-) => `السلام عليكم، معكم فريق «آخر نسخة للخدمات الطلابية». شفنا إعلانكم وندوّر على متعاونين نحوّل لهم شغل من طلابنا.
-عندنا مهمة نبي نعرف سعرها عندكم: ${TASK_TEXTS[task]}
-كم السعر بالريال؟ وكم مدة التسليم؟ وهل التعديلات داخلة في السعر؟
-وإذا ما يناسبكم التعاون، ولا يهمكم، وما راح نراسلكم مرة ثانية.`;
-
-export const REMINDER =
-  "السلام عليكم، نذكّركم برسالتنا عن سعر المهمة. إذا مهتمين بالتعاون يسعدنا ردكم، وإذا لا فشكرًا لوقتكم.";
+export const REMINDER = askTexts.reminder;
 
 const TASK_WORDS: [TaskCode, string[]][] = [
   ["A", ["spss", "احصائي", "استبيان"]],

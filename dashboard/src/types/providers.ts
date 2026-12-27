@@ -5,6 +5,15 @@ export type TaskCode = (typeof TASK_CODES)[number];
 export const PROVIDER_STATUSES = ["new", "asked", "quoted", "closed"] as const;
 export type ProviderStatus = (typeof PROVIDER_STATUSES)[number];
 
+/** What was written to a provider, or what they answered. Contact details are already removed. */
+export interface ProviderMessage {
+  at: string;
+  side: "us" | "them";
+  /** Who wrote, on our side. */
+  by: string | null;
+  text: string;
+}
+
 /** Someone who advertises the service. Without a name or a number: those are in their own post. */
 export interface Provider {
   id: string;
@@ -22,13 +31,15 @@ export interface Provider {
   price: number | null;
   days: number | null;
   note: string | null;
+  /** The oldest first. */
+  messages: ProviderMessage[];
 }
 
 /** One thing a person did with a provider. */
 export type ProviderAction =
   | { id: string; action: "asked"; task: TaskCode }
   | { id: string; action: "reminded" | "closed" | "reopened" }
-  | { id: string; action: "quoted"; price: number; days: number | null };
+  | { id: string; action: "quoted"; price: number; days: number | null; answer?: string };
 
 export interface TaskPrice {
   task: TaskCode;
