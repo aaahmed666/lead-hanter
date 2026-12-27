@@ -16,8 +16,12 @@ description: Running, changing, testing or pushing the lead-hunter tool and its 
 - The user signs in alone, in a terminal: `.venv/bin/python main.py --telegram-login`. Never ask for or type the code, `api_hash` or password.
 - The dashboard server starts it, restarts it after a minute, and shows its state on the search page. `data/telegram.session` opens the user's account: never read, copy or push it.
 
+## Two machines
+- One machine works at a time. The search page moves the work with a file (`src/handoff.py`, `dashboard/src/server/handoff.ts`); keys, team links and the Telegram session never go in it.
+- `run/launch.mjs` starts everything on a Mac or Windows (`start-*`, `share-*` files).
+
 ## Checks, run together
-`pytest -q`; in the dashboard: `npx vitest run`, `pnpm typecheck`, `pnpm lint`, `pnpm i18n:check`, `pnpm size:check`, `npx playwright test`.
+`pytest -q`; in the dashboard: `npx vitest run`, `pnpm typecheck`, `pnpm lint`, `pnpm i18n:check`, `pnpm size:check`, `npx playwright test --workers=3` (more at once times out on this Mac). `node run/smoke.mjs` runs the real app from a clean clone, never in the folder with the real data.
 
 ## Pushing
 The GitHub repo is public. Push only when the user asks. First search the diff for phone numbers, emails, tokens and student data; those stay in `.env` and `data/`, which git ignores.

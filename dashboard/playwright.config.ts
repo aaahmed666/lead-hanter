@@ -19,6 +19,13 @@ export default defineConfig({
     { name: "mobile", testMatch: "dashboard.spec.ts", use: mobile },
     { name: "flows-desktop", testMatch: "phases.spec.ts", dependencies: ["desktop", "mobile"], use: desktop },
     { name: "flows-mobile", testMatch: "phases.spec.ts", dependencies: ["desktop", "mobile"], use: mobile },
+    // Moving the work stops every change on the machine, so it runs alone and last.
+    {
+      name: "handoff",
+      testMatch: "handoff.spec.ts",
+      dependencies: ["flows-desktop", "flows-mobile"],
+      use: desktop,
+    },
   ],
   webServer: [
     {
