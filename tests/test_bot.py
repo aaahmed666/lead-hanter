@@ -1,0 +1,198 @@
+"""أزرار تيليجرام والملاحظات وتنبيه من يكتب لنا، دون شبكة."""
+import threading
+
+import pytest
+
+from src import bot as bot_module
+from src import notifier, telegram_setup
+from src.bot import Bot, poll
+from src.cards import card_text, keyboard
+from src.config import Secrets
+from src.db import LeadStore
+from src.http import RequestFailed
+from src.models import Lead
+
+SECRETS = Secrets(telegram_bot_token="t", telegram_chat_id="-100", telegram_owner_chat_id="7")
+OWNER = {"id": 7, "first_name": "Ahmed"}
+MATE = {"id": 8, "first_name": "Atef"}
+STUDENT = {"id": 99, "first_name": "<b>نورة</b>"}
+GROUP = {"id": -100, "type": "supergroup"}
+QUESTION = "محتاج حد يساعدني في مشروع التخرج"
+
+
+@pytest.fixture
+def sent(monkeypatch):
+    calls = []
+
+    def fake(method, url, json, **kwargs):
+        name = url.rsplit("/", 1)[1]
+        calls.append((name, json))
+        if name == "getChatMember":
+            return {"result": {"status": "member" if json["user_id"] in (7, 8) else "left"}}
+        return {"result": {"message_id": 100 + len(calls)}}
+    monkeypatch.setattr(notifier, "request_json", fake)
+    monkeypatch.setattr(telegram_setup, "request_json", fake)
+    return calls
+
+
+@pytest.fixture
+def lead():
+    return Lead("x", QUESTION, "https://x.com/a/status/1", score=9, service="project")
+
+
+@pytest.fixture
+def bot(tmp_path, sent, lead):
+    one = Bot(SECRETS, tmp_path / "leads.db", tmp_path / "leads.csv", tmp_path / "lessons.md")
+    one.store.save_new([lead])
+    notifier.send_digest([lead], SECRETS, one.store)
+    yield one
+    one.close()
+
+
+def press(action, lead, user=OWNER, chat=GROUP):
+    return {"callback_query": {"id": "q", "data": f"{action}:{lead.id}", "from": user,
+                               "message": {"message_id": 101, "chat": chat}}}
+
+
+def decision(bot, lead):
+    return bot.store.get(lead.id)[1]
+
+
+def names(sent):
+    return [name for name, _ in sent]
+
+
+def test_card_has_a_draft_to_copy_and_a_button_for_each_decision(lead):
+    lead.text = "سؤال <script> & مشروع"
+    text = card_text(lead)
+    assert "&lt;script&gt; &amp;" in text and "<code>" in text
+    link, actions = keyboard(lead)["inline_keyboard"]
+    assert link[0]["url"] == lead.url
+    assert [b["callback_data"].split(":")[0] for b in actions] == ["replied", "skip", "wrong"]
+    assert all(len(b["callback_data"].encode()) <= 64 for b in actions)
+    lead.id, lead.url = "website-" + "a" * 64, ""
+    assert keyboard(lead) == {"inline_keyboard": []}
+
+
+@pytest.mark.parametrize("action, expected", [
+    ("replied", {"status": "replied", "assignee": "owner", "feedback": None}),
+    ("skip", {"status": "ignored", "assignee": None, "feedback": None}),
+    ("wrong", {"status": "new", "assignee": None, "feedback": "irrelevant"})])
+def test_a_button_records_the_decision_and_can_be_taken_back(bot, sent, lead, action, expected):
+    bot.handle(press(action, lead))
+    assert expected.items() <= decision(bot, lead).items()
+    assert bool(decision(bot, lead)["stage_at"]) is (action == "replied")
+    name, edit = sent[-1]
+    assert name == "editMessageText" and "Ahmed" in edit["text"]
+    bot.handle(press("undo", lead))
+    assert decision(bot, lead) == {"status": "new", "stage_at": None, "assignee": None, "feedback": None, "note": None}
+
+
+def test_two_people_do_not_answer_the_same_student(bot, sent, lead):
+    bot.handle(press("replied", lead))
+    first = decision(bot, lead)
+    bot.handle(press("replied", lead, MATE))
+    bot.handle(press("skip", lead, MATE))
+    assert decision(bot, lead) == first
+    assert "قبل كده" in next(json["text"] for name, json in reversed(sent) if name == "answerCallbackQuery")
+
+
+def test_buttons_work_in_the_team_chat_only(bot, lead):
+    bot.handle(press("replied", lead, STUDENT, {"id": 99, "type": "private"}))
+    bot.handle({"callback_query": {"id": "q", "data": "drop:x", "from": OWNER,
+                                   "message": {"message_id": 1, "chat": GROUP}}})
+    assert decision(bot, lead)["status"] == "new"
+
+
+def note(text, reply_to=101, user=OWNER):
+    return {"message": {"message_id": 200, "chat": GROUP, "from": user, "text": text,
+                        "reply_to_message": {"message_id": reply_to}}}
+
+
+def test_a_reply_to_a_card_is_a_lesson_without_contact_details(bot, sent, lead):
+    bot.handle(press("wrong", lead))
+    bot.handle(note("ده إعلان | رقمه 0551234567"))
+    bot.handle(note("ومكرر", user=MATE))
+    assert decision(bot, lead)["note"] == "ده إعلان / رقمه [محذوف]\nومكرر"
+    lines = [line for line in bot.lessons_path.read_text().splitlines() if line.startswith("- ")]
+    assert len(lines) == 2 and "غلط" in lines[0] and lead.id in lines[0] and "0551234567" not in lines[0]
+    assert sent[-1][1]["reply_parameters"] == {"message_id": 200}
+
+
+def test_other_talk_in_the_group_is_ignored(bot, sent, lead):
+    before = len(sent)
+    bot.handle(note("كلام", reply_to=5))
+    bot.handle({"message": {"message_id": 3, "chat": GROUP, "from": MATE, "text": "صباح الخير"}})
+    assert len(sent) == before and not bot.lessons_path.exists()
+
+
+def private(user, text="السلام عليكم", **more):
+    return {"message_id": 1, "chat": {"id": user["id"], "type": "private"}, "from": user, "text": text, **more}
+
+
+@pytest.mark.parametrize("kind", ["message", "business_message"])
+def test_a_student_who_writes_reaches_the_group_and_gets_no_answer(bot, sent, kind):
+    before = len(sent)
+    bot.handle({kind: private(STUDENT, "ابي <مساعدة>")})
+    bot.handle({kind: private(STUDENT, "سطر ثاني")})
+    alerts = [json for name, json in sent[before:] if name == "sendMessage"]
+    assert len(alerts) == 1 and alerts[0]["chat_id"] == "-100"
+    assert "tg://user?id=99" in alerts[0]["text"] and "&lt;مساعدة&gt;" in alerts[0]["text"]
+    assert "<b>نورة" not in alerts[0]["text"]
+
+
+def test_the_team_and_its_own_answers_raise_no_alert(bot, sent):
+    before = len(sent)
+    bot.handle({"message": private(OWNER)})
+    bot.handle({"message": private(MATE)})
+    bot.handle({"business_message": {**private(STUDENT), "from": MATE}})
+    assert "sendMessage" not in names(sent[before:])
+
+
+def test_polling_survives_a_bad_update_and_a_lost_connection(bot, monkeypatch):
+    stopped, handled, offsets = threading.Event(), [], []
+    answers = [RequestFailed(None, "down"), [{"update_id": 5}, {"update_id": 6}], []]
+
+    def fake(method, secrets, offset, **_):
+        offsets.append(offset)
+        answer = answers.pop(0)
+        if not answers:
+            stopped.set()
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    def handle(update):
+        handled.append(update["update_id"])
+        raise ValueError("bad")
+    monkeypatch.setattr(bot_module, "call", fake)
+    monkeypatch.setattr(bot_module, "REST_SECONDS", 0)
+    monkeypatch.setattr(bot, "handle", handle)
+    assert poll(bot, stopped) == 0
+    assert handled == [5, 6] and offsets == [0, 0, 7]
+
+
+def test_a_refused_token_stops_the_bot(bot, monkeypatch):
+    def refuse(*_, **__):
+        raise RequestFailed(401, "Unauthorized")
+    monkeypatch.setattr(bot_module, "call", refuse)
+    assert poll(bot, threading.Event()) == 2
+    assert bot_module.run(Secrets(), None, None, None) == 2
+
+
+def test_the_daily_summary_sends_only_requests_not_sent_as_cards(tmp_path, sent, lead):
+    store = LeadStore(tmp_path / "leads.db", tmp_path / "leads.csv")
+    other = Lead("x", "ابي احد يشرح لي", "https://x.com/a/status/2", score=8)
+    store.save_new([lead, other])
+    data = {"step": "daily", "text": "ملخص", "leads": [lead.id, other.id, "missing"]}
+    assert telegram_setup.run({**data, "leads": [lead.id]}, SECRETS, store=store) == {"sent": True, "cards": 1}
+    assert telegram_setup.run(data, SECRETS, store=store) == {"sent": True, "cards": 1}
+    assert telegram_setup.run(data, Secrets(), store=store) == {"error": "telegram_not_ready"}
+    store.close()
+
+
+def test_links_go_to_the_owner_alone(sent):
+    assert telegram_setup.run({"step": "owner", "text": "رابط"}, SECRETS) == {"sent": True}
+    assert sent[-1][1]["chat_id"] == "7"
+    no_owner = Secrets(telegram_bot_token="t", telegram_chat_id="-100")
+    assert telegram_setup.run({"step": "owner", "text": "رابط"}, no_owner) == {"error": "telegram_not_ready"}

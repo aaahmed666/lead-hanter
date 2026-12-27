@@ -91,7 +91,7 @@ def test_unknown_choices_from_the_site_are_ignored(add):
 
 def test_site_request_alerts_without_the_contact(add, monkeypatch):
     sent = []
-    monkeypatch.setattr(notifier, "request_json", lambda *a, **k: sent.append(k["json"]["text"]))
+    monkeypatch.setattr(notifier, "request_json", lambda *a, **k: sent.append(k["json"]["text"]) or {})
     add(SITE, Secrets(telegram_bot_token="t", telegram_chat_id="1"))
     assert len(sent) == 1 and "0551234567" not in sent[0] and "جامعة جدة" in sent[0]
     assert rows()[0]["notified_at"]

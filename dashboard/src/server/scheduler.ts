@@ -1,5 +1,7 @@
 import { readSearchRun, startSearchRun } from "./searchRun";
+import { sendDueSummary } from "./dailySummary";
 import { readSettings, writeSettings } from "./settings";
+import { keepBot } from "./telegramBot";
 import { keepReading } from "./telegramReader";
 
 const TICK_MS = 60_000;
@@ -35,10 +37,15 @@ export function tick(now = Date.now()) {
 
 export function startScheduler() {
   if (shared.leadHunterTimer) return;
-  keepReading();
-  shared.leadHunterTimer = setInterval(() => {
+  const keepWorking = () => {
     keepReading();
+    keepBot();
+  };
+  keepWorking();
+  shared.leadHunterTimer = setInterval(() => {
+    keepWorking();
     tick();
+    void sendDueSummary();
   }, TICK_MS);
   shared.leadHunterTimer.unref();
 }

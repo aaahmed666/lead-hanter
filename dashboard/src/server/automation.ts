@@ -1,25 +1,20 @@
-import { existsSync, readFileSync } from "node:fs";
-import { parseEnv } from "node:util";
 import { SEARCH_EVERY_HOURS } from "@/lib/constants";
 import type { Automation } from "@/types";
+import { isTelegramReady, readEnv } from "./env";
 import { ApiError } from "./http";
-import { envPath } from "./paths";
 import { readSettings, writeSettings } from "./settings";
+import { botState } from "./telegramBot";
 import { readerState } from "./telegramReader";
-
-/** The tool's own .env, for this server only. Never send a value to the page. */
-export const readEnv = (): Record<string, string | undefined> =>
-  existsSync(envPath()) ? parseEnv(readFileSync(envPath(), "utf8")) : {};
 
 export function readAutomation(): Automation {
   const { auto_search, every_hours } = readSettings();
-  const env = readEnv();
   return {
     auto_search,
     every_hours,
-    telegram_ready: Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID),
-    youtube_ready: Boolean(env.YOUTUBE_API_KEY),
+    telegram_ready: isTelegramReady(),
+    youtube_ready: Boolean(readEnv().YOUTUBE_API_KEY),
     telegram_reader: readerState(),
+    telegram_bot: botState(),
   };
 }
 

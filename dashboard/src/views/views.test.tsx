@@ -130,6 +130,7 @@ const automation: Automation = {
   every_hours: 6,
   telegram_ready: false,
   telegram_reader: "signed_out",
+  telegram_bot: "signed_out",
   youtube_ready: true,
 };
 

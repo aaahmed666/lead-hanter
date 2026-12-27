@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllEnvs();
-  delete (globalThis as { leadHunterReader?: unknown }).leadHunterReader;
+  delete (globalThis as { leadHunterWorkers?: unknown }).leadHunterWorkers;
   rmSync(dir, { recursive: true });
 });
 

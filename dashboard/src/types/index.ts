@@ -141,8 +141,12 @@ export interface Automation {
   telegram_ready: boolean;
   youtube_ready: boolean;
   /** Reads the student groups the user joined on Telegram. */
-  telegram_reader: "running" | "stopped" | "signed_out";
+  telegram_reader: WorkerState;
+  /** Takes the presses and notes from the Telegram cards. */
+  telegram_bot: WorkerState;
 }
+
+export type WorkerState = "running" | "stopped" | "signed_out";
 
 export type TaskKind = "requests" | "replies" | "content" | "review" | "custom";
 export interface DailyTask {
@@ -242,4 +246,4 @@ export interface SearchRun {
 }
 
 export type TelegramStep =
-  { step: "token"; token: string } | { step: "start"; code: string } | { step: "test" };
+  { step: "token"; token: string } | { step: "start"; code: string } | { step: "test" } | { step: "summary" };

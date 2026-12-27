@@ -9,13 +9,15 @@ from src.availability import check_all, is_available
 from src.collectors import COLLECTORS
 from src.collectors.base import Collector
 from src.config import ROOT, ConfigError, Secrets, load_config, load_secrets
-from src.coverage import hourly_due, plan_queries
+from src.coverage import due_providers, hourly_due, plan_queries
 from src.db import LeadStore
 from src.models import Lead, QueryRun
-from src.notifier import build_messages, send_digest
-from src.platforms import PLATFORM_DOMAINS, by_agent, only
+from src.cards import format_lead
+from src.notifier import send_digest
+from src.platforms import PLATFORM_DOMAINS, agent_of, by_agent, only
 from src.quick_add import MANUAL, SITE, AddError, add
-from src import alarm, handoff, telegram_reader, telegram_setup
+from src.providers import offers_in
+from src import alarm, bot, handoff, telegram_reader, telegram_setup
 from src.scoring import evaluate, is_club, is_excluded, is_relevant
 
 log = logging.getLogger("lead-hunter")
@@ -25,6 +27,7 @@ MAX_LOG_BYTES = 5_000_000
 HANDED_OVER = 3
 DB_PATH = DATA_DIR / "leads.db"
 CSV_PATH = DATA_DIR / "leads.csv"
+LESSONS_PATH = DATA_DIR / "lessons.md"
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -43,6 +46,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         help="دخول حساب تيليجرام مرة واحدة، لقراءة الجروبات")
     parser.add_argument("--listen", action="store_true",
                         help="قراءة جروبات تيليجرام الجامعية لحظة بلحظة")
+    parser.add_argument("--bot", action="store_true",
+                        help="استقبال أزرار تيليجرام والملاحظات ورسائل الطلبة")
     parser.add_argument("--handoff", action="store_true",
                         help="نقل الشغل من جهاز إلى آخر؛ تستخدمه لوحة التحكم (JSON على stdin)")
     parser.add_argument("--alarm", action="store_true", help="تجربة منبّه CAPTCHA لخمس ثوان")
@@ -95,12 +100,15 @@ def gather(source: str, config: dict, secrets: Secrets,
     return list(unique.values())
 
 
-def collect(name: str, collector: Collector, config: dict, runs: list[QueryRun] | None = None) -> list[Lead]:
+def collect(name: str, collector: Collector, config: dict, runs: list[QueryRun] | None = None,
+            save_ads: bool = False) -> list[Lead]:
     found = collector.run()
     relevant = [lead for lead in found
                 if is_relevant(lead.text, config["keywords"]) or is_club(lead.text, config)]
     kept = [lead for lead in relevant if is_club(lead.text, config)
             or not is_excluded(lead.text, config.get("exclude_keywords") or [])]
+    if save_ads:
+        save_offers(found, config)
     log.info("%s: %d مجموعة، %d مرتبطة بالموضوع، %d إعلان مستبعد",
              name, len(found), len(relevant), len(relevant) - len(kept))
     if runs is not None:
@@ -112,6 +120,25 @@ def collect(name: str, collector: Collector, config: dict, runs: list[QueryRun] 
     return list(unique.values())
 
 
+def save_offers(found: list[Lead], config: dict) -> int:
+    offers = offers_in(found, config)
+    if not offers:
+        return 0
+    store = LeadStore(DB_PATH, CSV_PATH)
+    try:
+        return store.save_providers(offers)
+    finally:
+        store.close()
+
+
+def find_providers(collector: Collector, config: dict) -> list[QueryRun]:
+    """بعد طلبات الطلبة، لا قبلها."""
+    collector.config = {**config, "search_queries": config["provider_queries"]}
+    found = collector.run()
+    log.info("مقدمو الخدمة: %d نتيجة، %d معلن جديد", len(found), save_offers(found, config))
+    return summarize_queries("providers", collector.query_status, found, [], [])
+
+
 def run_agents(config: dict, secrets: Secrets) -> list[QueryRun]:
     """كل وكيل يحفظ ويرسل حين ينتهي، فلا ينتظر الطلب القوي بقية المنصات."""
     every_run: list[QueryRun] = []
@@ -120,10 +147,13 @@ def run_agents(config: dict, secrets: Secrets) -> list[QueryRun]:
         for agent, queries in by_agent(config):
             runs: list[QueryRun] = []
             collector.config = {**config, "search_queries": queries}
-            leads = collect("search_engine", collector, config, runs)
+            leads = collect("search_engine", collector, config, runs, save_ads=True)
             log.info("وكيل %s: %d صيغة، %d نتيجة مناسبة", agent or "عام", len(queries), len(leads))
             save_and_notify(drop_unavailable(leads, config), config, secrets, runs, recheck=False)
             every_run += runs
+        if config.get("provider_queries"):
+            runs = find_providers(collector, config)
+            save_and_notify([], config, secrets, runs, recheck=False)
     finally:
         collector.close()
     return every_run
@@ -176,8 +206,8 @@ def preview(leads: list[Lead], config: dict) -> None:
     top = sorted((lead for lead in leads if lead.score >= config["min_score"]),
                  key=lambda lead: lead.score, reverse=True)[:config["max_notifications"]]
     print(f"\nتجربة: {len(leads)} نتيجة جديدة، {len(top)} للعرض. لم يُحفظ أو يُرسل شيء.\n")
-    for text, _ in build_messages(top):
-        print(text + "\n")
+    for lead in top:
+        print(f"{format_lead(lead)}\n{lead.url}\n")
 
 
 def save_and_notify(leads: list[Lead], config: dict, secrets: Secrets,
@@ -211,6 +241,14 @@ def add_one(raw: str, config: dict, secrets: Secrets) -> dict:
         store.close()
 
 
+def link_telegram(data: dict) -> dict:
+    store = LeadStore(DB_PATH, CSV_PATH)
+    try:
+        return telegram_setup.run(data, load_secrets(), store=store)
+    finally:
+        store.close()
+
+
 def reclassify(config: dict) -> int:
     """لا يغيّر الحالة ولا التقييم ولا الملاحظات."""
     store = LeadStore(DB_PATH, CSV_PATH)
@@ -239,7 +277,7 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(add_one(sys.stdin.read(), config, load_secrets()), ensure_ascii=False))
             return 0
         if args.telegram:
-            print(json.dumps(telegram_setup.run(json.loads(sys.stdin.read()), load_secrets())))
+            print(json.dumps(link_telegram(json.loads(sys.stdin.read()))))
             return 0
         if args.telegram_login:
             return telegram_reader.login(load_secrets())
@@ -248,6 +286,8 @@ def main(argv: list[str] | None = None) -> int:
             return HANDED_OVER
         if args.listen:
             return telegram_reader.listen(config, load_secrets(), DB_PATH, CSV_PATH)
+        if args.bot:
+            return bot.run(load_secrets(), DB_PATH, CSV_PATH, LESSONS_PATH)
         if args.alarm:
             print(json.dumps(alarm.try_alarm()))
             return 0
@@ -261,6 +301,8 @@ def main(argv: list[str] | None = None) -> int:
             config = only(config, args.agent)
         config["search_engine"]["fresh_queries"] = config["search_queries"]
         config["search_queries"] = plan_queries(config, last_success)
+        config["provider_queries"] = [query for query in due_providers(config, last_success)
+                                      if args.agent in (None, agent_of(query))]
         secrets = load_secrets()
         runs: list[QueryRun] = []
         if args.dry_run or args.source == "youtube":

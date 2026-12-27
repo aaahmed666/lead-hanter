@@ -1,6 +1,16 @@
 "use client";
 
-import { ChartColumn, Inbox, Languages, ListChecks, ListTodo, Search, Sun, SunMoon } from "lucide-react";
+import {
+  ChartColumn,
+  HandCoins,
+  Inbox,
+  Languages,
+  ListChecks,
+  ListTodo,
+  Search,
+  Sun,
+  SunMoon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
@@ -14,6 +24,7 @@ const LINKS = [
   { name: "tasks", icon: ListChecks },
   { name: "leads", icon: Inbox },
   { name: "pipeline", icon: ListTodo },
+  { name: "prices", icon: HandCoins },
   { name: "report", icon: ChartColumn },
   { name: "search", icon: Search },
 ] as const;

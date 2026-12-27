@@ -108,6 +108,7 @@ describe("automation", () => {
       telegram_ready: true,
       youtube_ready: false,
       telegram_reader: "signed_out",
+      telegram_bot: "stopped",
     });
     expect(text).not.toContain("secret-token");
     expect(await (await put({ auto_search: true, every_hours: 3 })).json()).toMatchObject({

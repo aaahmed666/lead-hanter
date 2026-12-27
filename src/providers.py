@@ -1,0 +1,33 @@
+"""إعلانات من يقدمون الخدمة: تظهر مع نتائج البحث نفسها، وتُحفظ لسؤال أصحابها عن السعر.
+
+الأداة لا تراسل أحدًا: لوحة التحكم تجهّز الرسالة والمستخدم يرسلها.
+"""
+import hashlib
+
+from .classify import country_of
+from .matching import contains_any
+from .models import Lead, account_of
+from .posts import post_key
+from .scoring import is_club, is_excluded, is_request
+
+MAX_AD = 1500  # الأطول قوائم بوتات الجروبات وقوانينها
+
+
+def provider_id(ad: Lead) -> str:
+    """بصمة الحساب إن ظهر في الرابط، وإلا المنشور: المعلن يكرر إعلانه."""
+    owner = account_of(ad.platform, ad.url) or post_key(ad.platform, ad.url) or ad.id
+    return f"{ad.platform}-{hashlib.sha256(owner.encode()).hexdigest()[:24]}"
+
+
+def is_offer(text: str, config: dict) -> bool:
+    words = [*(config.get("exclude_keywords") or []), *(config.get("provider_keywords") or [])]
+    if country_of(text, None, config) not in (None, "sa") or contains_any(text, config.get("provider_skip") or []):
+        return False  # أسعار بلد آخر لا تقارن
+    return is_excluded(text, words) and not is_request(text, config["requests"]) and not is_club(text, config)
+
+
+def offers_in(leads: list[Lead], config: dict) -> list[tuple[str, Lead]]:
+    """ما يخص مهامنا فقط: إعلان عن دورة أو سكن لا يفيد في السعر."""
+    topics = [*config["keywords"], *(config.get("provider_topics") or [])]
+    return [(provider_id(lead), lead) for lead in leads
+            if lead.url and len(lead.text) <= MAX_AD and is_offer(lead.text, config) and contains_any(lead.text, topics)]

@@ -125,8 +125,8 @@ def test_local_phone_gets_its_country_code(typed, phone):
 
 
 def test_reader_stops_when_the_dashboard_closes_its_end():
-    script = ("import threading; from src import telegram_reader as r; done = threading.Event(); "
-              "r._when_dashboard_stops(done.set); print('up', flush=True); print(done.wait(10))")
+    script = ("import threading; from src import single as r; done = threading.Event(); "
+              "r.when_dashboard_stops(done.set); print('up', flush=True); print(done.wait(10))")
     child = subprocess.Popen([sys.executable, "-c", script], cwd=ROOT, text=True,
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     assert child.stdout.readline().strip() == "up"

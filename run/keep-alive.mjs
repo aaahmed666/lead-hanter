@@ -1,0 +1,179 @@
+#!/usr/bin/env node
+// Keeps the dashboard and its outside link working. Every minute it asks the pages a person opens, from this
+// machine and through the link, starts again what stopped answering, and tells the owner on Telegram.
+import { spawn } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const PORT = process.env.PORT ?? "3010";
+const PAGE = `http://127.0.0.1:${PORT}`;
+const EVERY_MS = 60_000;
+const ANSWER_MS = 20_000;
+const FAILS = 3;
+/** The first start installs and builds. A new address takes a while to open. */
+const START_MS = 10 * 60_000;
+const LINK_START_MS = 2 * 60_000;
+const SEARCH_STALE_MS = 3 * 3_600_000;
+const SHARE = path.join(ROOT, "data", "share.json");
+const TOLD = path.join(ROOT, "data", "told-link");
+const isWindows = process.platform === "win32";
+const python = path.join(
+  ROOT,
+  ".venv",
+  ...(isWindows ? ["Scripts", "python.exe"] : ["bin", "python"])
+);
+
+const log = (text) => console.log(`${new Date().toISOString()} ${text}`);
+const read = (file) => (existsSync(file) ? readFileSync(file, "utf8") : "");
+const shareUrl = () => {
+  try {
+    return JSON.parse(read(SHARE)).url ?? null;
+  } catch {
+    return null;
+  }
+};
+const statusOf = (url) =>
+  fetch(url, {
+    signal: AbortSignal.timeout(ANSWER_MS),
+    redirect: "manual",
+  }).then(
+    async (response) => {
+      await response.arrayBuffer();
+      return response.status;
+    },
+    () => 0
+  );
+const ask = (route) =>
+  fetch(`${PAGE}/api${route}`, { signal: AbortSignal.timeout(ANSWER_MS) }).then(
+    (response) => (response.ok ? response.json() : null),
+    () => null
+  );
+
+/** To the owner's own chat with the bot. True when it arrived. */
+function tellOwner(text) {
+  return new Promise((resolve) => {
+    const child = spawn(python, ["main.py", "--telegram"], {
+      cwd: ROOT,
+      stdio: ["pipe", "pipe", "ignore"],
+      windowsHide: true,
+    });
+    let answer = "";
+    child.stdout.on("data", (chunk) => (answer += chunk));
+    child.stdin.on("error", () => undefined);
+    child.once("error", () => resolve(false));
+    child.once("close", () => resolve(answer.includes('"sent": true')));
+    child.stdin.end(JSON.stringify({ step: "owner", text }));
+  });
+}
+
+/** One program that is started, checked, and started again after three checks without an answer. */
+function service(name, script, check, startMs) {
+  let child = null;
+  let startedAt = 0;
+  let fails = 0;
+  let wasDown = false;
+  const start = () => {
+    startedAt = Date.now();
+    log(`starting ${name}`);
+    const one = spawn(process.execPath, [path.join(ROOT, script)], {
+      cwd: path.join(ROOT, "dashboard"),
+      stdio: ["ignore", "inherit", "inherit"],
+      env: { ...process.env, CI: "1", PORT },
+      windowsHide: true,
+    });
+    child = one;
+    const gone = () => {
+      if (child === one) child = null;
+    };
+    one.once("exit", gone).once("error", gone);
+  };
+  return {
+    stop: () => child?.kill(),
+    async tend() {
+      if (await check()) {
+        fails = 0;
+        if (wasDown) await tellOwner(`${name}: رجع يشتغل.`);
+        wasDown = false;
+        return true;
+      }
+      if (child && Date.now() - startedAt < startMs) return false;
+      if (child && ++fails < FAILS) return false;
+      if (startedAt && !wasDown) {
+        wasDown = true;
+        await tellOwner(`${name}: وقف، وبشغّله تاني دلوقتي.`);
+      }
+      fails = 0;
+      if (child) child.kill();
+      else start();
+      return false;
+    },
+  };
+}
+
+const dashboard = service(
+  "اللوحة",
+  "run/launch.mjs",
+  async () =>
+    (await statusOf(`${PAGE}/api/today`)) === 200 &&
+    (await statusOf(`${PAGE}/today`)) === 200,
+  START_MS
+);
+// 401 is the right answer from outside: the page is there, and asks who is it.
+const link = service(
+  "لينك الموبايل",
+  "dashboard/scripts/share.mjs",
+  async () => {
+    const url = shareUrl();
+    return url !== null && (await statusOf(`${url}/api/today`)) === 401;
+  },
+  LINK_START_MS
+);
+
+/** The address changes at each start, so the old links end. */
+async function sendNewLinks() {
+  const url = shareUrl();
+  if (!url || read(TOLD) === url) return;
+  const members = (await ask("/team"))?.members.filter((one) => one.link) ?? [];
+  if (!members.length) return;
+  const lines = members.map(({ name, link }) => `${name}:\n${link}`);
+  const text = `لينكات الموقع الجديدة، والقديمة وقفت. كل لينك لصاحبه بس:\n\n${lines.join("\n\n")}`;
+  if (await tellOwner(text)) writeFileSync(TOLD, url, { mode: 0o600 });
+}
+
+let warned = false;
+/** The page can answer while no search brings anything, so that is checked too. */
+async function checkSearch() {
+  const [settings, run] = await Promise.all([
+    ask("/automation"),
+    ask("/search-run"),
+  ]);
+  if (!settings?.auto_search || !run) return;
+  const last = Date.parse(run.finished_at ?? run.started_at ?? "");
+  const isStale =
+    run.ok === false ||
+    (!Number.isNaN(last) &&
+      Date.now() - last > SEARCH_STALE_MS + settings.every_hours * 3_600_000);
+  if (isStale && !warned)
+    await tellOwner(
+      "الموقع شغال، بس آخر بحث ماكملش. افتح صفحة البحث: ممكن يكون فيه CAPTCHA مستنياك."
+    );
+  warned = isStale;
+}
+
+let ending = false;
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
+  process.once(signal, () => {
+    ending = true;
+    link.stop();
+    dashboard.stop();
+    setTimeout(() => process.exit(0), 3_000);
+  });
+while (!ending) {
+  if ((await dashboard.tend()) && !ending) {
+    await checkSearch();
+    if ((await ask("/team"))?.members.length && (await link.tend()))
+      await sendNewLinks();
+  }
+  await new Promise((resolve) => setTimeout(resolve, EVERY_MS));
+}

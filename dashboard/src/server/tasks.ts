@@ -3,13 +3,10 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { LIMITS, TASK_HISTORY_DAYS } from "@/lib/constants";
 import { planFor } from "@/lib/dailyPlan";
+import { dayOf } from "@/lib/saudiTime";
 import type { DailyTask, TaskBoard, TaskDay } from "@/types";
 import { ApiError } from "./errors";
 import { tasksPath } from "./paths";
-
-/** The team works by Saudi time, whatever the machine is set to. */
-const dayOf = (now: number) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh", dateStyle: "short" }).format(now);
 
 function readDays(): TaskDay[] {
   let text: string;
