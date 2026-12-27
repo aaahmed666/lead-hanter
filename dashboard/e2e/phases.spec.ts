@@ -171,5 +171,8 @@ test("a provider is asked by hand, and the pasted answer becomes a price", async
   await expect(row).toHaveCount(1);
   await expect(row).toContainText("Gave a price");
   await expect(row).toContainText("SAR 250");
+  await expect(row.getByRole("list", { name: "Conversation" })).toContainText(
+    "تصميم عرض بوربوينت من 15 شريحة",
+  );
   await expect(page.getByRole("row", { name: /PowerPoint deck/ })).toContainText("SAR 250");
 });

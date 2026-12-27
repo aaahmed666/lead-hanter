@@ -21,7 +21,8 @@ description: Running, changing, testing or pushing the lead-hunter tool and its 
 - `src/bot.py` (`main.py --bot`, kept running by the dashboard) takes the buttons under each request, notes written as a reply to a card, and messages students send to the bot. It alerts the group and never answers the student: the user wants to answer by hand.
 - Telegram allows one listener per bot: never run a second `--bot` or call `getUpdates` while the dashboard runs.
 - Daily summary at 21:00 Saudi time, or from the button on the search page.
-- Provider cards at 10:00 Saudi time, or from the button on the search page: a ready price question per advertiser, to the team's group only. After sending it by hand, press «بعتله»; paste the answer as a reply to the card.
+- Provider cards at 10:00 Saudi time, or from the button on the search page: a ready price question per advertiser, to the team's group only. After sending it by hand, press «بعتله»; paste the answer as a reply to the card. The card then shows the whole conversation (`src/provider_talk.py`): the ad, its link, what we wrote and what they answered. A reply that starts with «رديت:» is recorded as ours.
+- The question asks as any customer does, without the company's name (user, 28 Dec 2026). Its text is in `dashboard/src/lib/askTexts.json`, read by both sides.
 
 ## Staying on
 - `autostart-mac.command` installs a login item that runs `run/keep-alive.mjs`: it checks the pages and the link every minute, starts again what stopped or froze (a freeze takes about three minutes), and sends the owner the new links. `autostart-mac.command off` removes it. Log: `logs/keep-alive.log`.

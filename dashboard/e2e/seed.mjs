@@ -98,6 +98,8 @@ db.prepare("INSERT INTO query_runs VALUES (1, ?, 'search_engine', ?, 'ok', 0, 0,
 db.exec(`CREATE TABLE providers (id TEXT PRIMARY KEY, platform TEXT NOT NULL, text TEXT NOT NULL, url TEXT NOT NULL,
   published_at TEXT, collected_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', task TEXT, asked_at TEXT,
   asked_by TEXT, reminded_at TEXT, price REAL, days REAL, note TEXT)`);
+db.exec(`CREATE TABLE provider_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, provider_id TEXT NOT NULL,
+  at TEXT NOT NULL, side TEXT NOT NULL, by TEXT, text TEXT NOT NULL)`);
 for (const project of ["desktop", "mobile"])
   db.prepare("INSERT INTO providers (id, platform, text, url, collected_at) VALUES (?, 'x', ?, ?, ?)").run(
     `ask-${project}`,

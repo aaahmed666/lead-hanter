@@ -11,6 +11,7 @@ from src.config import Secrets
 from src.db import LeadStore
 from src.http import RequestFailed
 from src.models import Lead
+from src.provider_talk import ask_message, card
 
 SECRETS = Secrets(telegram_bot_token="t", telegram_chat_id="-100", telegram_owner_chat_id="7")
 OWNER = {"id": 7, "first_name": "Ahmed"}
@@ -204,7 +205,7 @@ AD = Lead("x", "تدقيق لغوي <معتمد>", "https://x.com/shop/status/1"
 @pytest.fixture
 def ask(bot, sent):
     bot.store.save_providers([("x-shop", AD)])
-    data = {"step": "asks", "asks": [{"id": "x-shop", "task": "D", "message": "كم السعر؟"}]}
+    data = {"step": "asks", "asks": [{"id": "x-shop", "task": "D"}]}
     assert telegram_setup.run(data, SECRETS, store=bot.store) == {"sent": True, "cards": 1}
     assert telegram_setup.run(data, SECRETS, store=bot.store) == {"sent": True, "cards": 0}
     return sent[-1][1]
@@ -216,7 +217,7 @@ def press_provider(action, user=OWNER):
 
 
 def test_a_provider_message_goes_to_the_team_and_never_to_the_provider(bot, sent, ask):
-    assert ask["chat_id"] == "-100" and "<code>كم السعر؟</code>" in ask["text"] and "&lt;معتمد&gt;" in ask["text"]
+    assert ask["chat_id"] == "-100" and f"<code>{ask_message('D')}</code>" in ask["text"] and "&lt;معتمد&gt;" in ask["text"]
     assert {json["chat_id"] for name, json in sent if name == "sendMessage"} == {"-100"}
     assert all(len(b["callback_data"].encode()) <= 64 for b in ask["reply_markup"]["inline_keyboard"][1])
 
@@ -230,6 +231,40 @@ def test_who_wrote_to_a_provider_is_recorded_once(bot, sent, ask):
     bot.handle(note("السعر 200 ريال، رقمي 0551234567", reply_to=102))
     assert bot.store.provider("x-shop")["note"] == "السعر 200 ريال، رقمي [محذوف]"
     assert "الأسعار" in sent[-1][1]["text"] and not bot.lessons_path.exists()
+
+
+def test_the_group_follows_the_whole_conversation(bot, sent, ask):
+    assert "نسخة" not in ask_message("D")  # نسأل مثل أي عميل، بلا اسم الشركة
+    bot.handle(press_provider("askD", MATE))
+    bot.handle(note("السعر 200 <ريال>، رقمي 0551234567", reply_to=102))
+    bot.handle(note("رديت: تمام، نبدأ بكرة", reply_to=102, user=MATE))
+    assert "ردنا" in sent[-1][1]["text"]
+    name, shown = [one for one in sent if one[0] == "editMessageText"][-1]
+    text = shown["text"]
+    assert (shown["chat_id"], shown["message_id"]) == ("-100", 102) and AD.url in text
+    places = [text.index(part) for part in ("معتمد", "10,000", "200 &lt;ريال&gt;", "تمام، نبدأ بكرة")]
+    assert places == sorted(places) and "إحنا (Atef)" in text and "0551234567" not in text
+    assert [one["side"] for one in bot.store.messages("x-shop")] == ["us", "them", "us"]
+    assert bot.store.provider("x-shop")["note"].startswith("السعر 200")
+
+
+def test_a_change_in_the_dashboard_reaches_the_group(bot, sent, ask):
+    bot.store.answer_provider("x-shop", "D", "Atef", "كم السعر؟")
+    talk = {"step": "talk", "id": "x-shop", "fresh": True, "answer": "250 ريال", "by": "Atef"}
+    assert telegram_setup.run(talk, SECRETS, store=bot.store) == {"sent": True, "cards": 1}
+    assert [name for name, _ in sent[-2:]] == ["editMessageText", "sendMessage"]
+    assert "كم السعر؟" in sent[-1][1]["text"] and "250 ريال" in sent[-1][1]["text"]
+    # الرد على أي من الرسالتين يصل إلى المعلن نفسه
+    bot.handle(note("خلال يومين", reply_to=100 + len(sent)))
+    assert bot.store.messages("x-shop")[-1]["text"] == "خلال يومين"
+    assert telegram_setup.run({"step": "talk", "id": "nope"}, SECRETS, store=bot.store) == {"sent": True, "cards": 0}
+
+
+def test_a_long_conversation_fits_in_one_message(bot, ask):
+    for _ in range(30):
+        bot.store.add_message("x-shop", "them", "ا" * 600)
+    text, _ = card(bot.store.provider("x-shop"), bot.store.messages("x-shop"), "D")
+    assert len(text) < 4096 and "الأقدم" in text
 
 
 def test_a_provider_can_be_put_aside(bot, ask):

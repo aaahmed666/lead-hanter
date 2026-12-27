@@ -20,6 +20,7 @@ const provider = (id: string, values: Partial<Provider> = {}): Provider => ({
   price: null,
   days: null,
   note: null,
+  messages: [],
   ...values,
 });
 const quote = (id: string, price: number) => provider(id, { status: "quoted", task: "B", price });
@@ -45,6 +46,7 @@ it("asks about what the ad offers, or what has the fewest prices", () => {
     "E",
   );
   expect(askMessage("D")).toContain("10,000 كلمة");
+  expect(askMessage("D")).not.toMatch(/نسخة|فريق|\{/);
 });
 
 describe("the day's list", () => {

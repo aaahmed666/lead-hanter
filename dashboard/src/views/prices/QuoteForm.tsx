@@ -15,7 +15,7 @@ interface QuoteFormProps {
   /** Their answer, when it was pasted in Telegram. */
   answer: string;
   saving: boolean;
-  onSave: (quote: { price: number; days: number | null }) => void;
+  onSave: (quote: { price: number; days: number | null; answer?: string }) => void;
 }
 
 /** Paste the answer: the price and the days are read from it, and the user checks them before saving. */
@@ -23,6 +23,7 @@ export function QuoteForm({ answer, saving, onSave }: QuoteFormProps) {
   const { t } = useTranslation();
   const id = useId();
   const priceField = useRef<HTMLInputElement>(null);
+  const answerField = useRef<HTMLTextAreaElement>(null);
   const [price, setPrice] = useState(() => toText(readAnswer(answer).price));
   const [days, setDays] = useState(() => toText(readAnswer(answer).days));
   const [invalid, setInvalid] = useState(false);
@@ -38,7 +39,9 @@ export function QuoteForm({ answer, saving, onSave }: QuoteFormProps) {
     const quote = { price: Number(price), days: days ? Number(days) : null };
     const isValid = isIn(quote.price, MAX_PRICE) && (quote.days === null || isIn(quote.days, MAX_TASK_DAYS));
     setInvalid(!isValid);
-    if (isValid) onSave(quote);
+    // What came from Telegram is in the conversation already.
+    const pasted = answerField.current?.value.trim();
+    if (isValid) onSave({ ...quote, answer: pasted && pasted !== answer ? pasted : undefined });
     else priceField.current?.focus();
   };
 
@@ -46,6 +49,7 @@ export function QuoteForm({ answer, saving, onSave }: QuoteFormProps) {
     <form onSubmit={submit} noValidate className="flex flex-col gap-3">
       <label htmlFor={`${id}-answer`}>{t("prices.answer")}</label>
       <textarea
+        ref={answerField}
         id={`${id}-answer`}
         dir="auto"
         rows={2}

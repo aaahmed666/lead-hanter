@@ -1,5 +1,4 @@
 import { ASKS_HOUR, DAY_MS, SUMMARY_HOUR } from "@/lib/constants";
-import { askMessage } from "@/lib/pricing";
 import { dayOf, hourOf } from "@/lib/saudiTime";
 import { summaryOf } from "@/lib/summary";
 import { isTelegramReady } from "./env";
@@ -37,7 +36,7 @@ export const sendSummary = (now = Date.now()) =>
 export const sendAsks = (): Promise<{ cards: number }> =>
   post({
     step: "asks",
-    asks: readPrices().queue.map(({ id, task }) => ({ id, task, message: askMessage(task) })),
+    asks: readPrices().queue.map(({ id, task }) => ({ id, task })),
   });
 
 const JOBS = {

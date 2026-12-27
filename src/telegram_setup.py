@@ -5,15 +5,14 @@ from pathlib import Path
 
 from dotenv import set_key
 
-from .cards import PROVIDER, TASKS, provider_keyboard, provider_text
 from .config import ROOT, Secrets
 from .db import LeadStore
 from .http import RequestFailed, request_json
 from .notifier import send_digest
+from .provider_talk import TASKS, record, show
 
 ENV_PATH = ROOT / ".env"
 MAX_TEXT = 3900
-MAX_ASK = 1500
 TOKEN_RE = re.compile(r"\d{6,12}:[\w-]{30,50}")
 WELCOME = "تم الربط. ستصلك هنا الطلبات القوية فور أن تجدها الأداة."
 TEST = "رسالة تجربة: التنبيهات تعمل."
@@ -80,21 +79,32 @@ def send_daily(data: dict, secrets: Secrets, store: LeadStore) -> dict:
 
 
 def send_asks(data: dict, secrets: Secrets, store: LeadStore) -> dict:
-    """رسائل جاهزة إلى الجروب، ليرسلها المستخدم بنفسه إلى المعلنين. لا يصل شيء إلى المعلن من هنا."""
+    """رسائل جاهزة إلى الجروب، ليرسلها المستخدم بنفسه إلى المعلنين. من له رسالة لم يُضغط زرها تُحدَّث مكانها."""
     if not secrets.telegram_bot_token or not secrets.telegram_chat_id:
         raise SetupError("telegram_not_ready")
     sent = 0
     for ask in data.get("asks") or []:
-        provider, card = store.provider(str(ask.get("id"))), f"{PROVIDER}{ask.get('id')}"
-        if not provider or provider["status"] != "new" or store.has_card(card) or ask.get("task") not in tuple(TASKS):
-            continue
-        message = _call(secrets.telegram_bot_token, "sendMessage", chat_id=secrets.telegram_chat_id,
-                        text=provider_text(provider, str(ask.get("message", ""))[:MAX_ASK]), parse_mode="HTML",
-                        reply_markup=provider_keyboard(provider, ask["task"]),
-                        link_preview_options={"is_disabled": True})
-        store.save_card(secrets.telegram_chat_id, message["message_id"], card)
-        sent += 1
+        provider = store.provider(str(ask.get("id")))
+        if provider and provider["status"] == "new" and ask.get("task") in tuple(TASKS):
+            sent += _show(provider["id"], secrets, store, task=ask["task"])
     return {"sent": True, "cards": sent}
+
+
+def _show(provider_id: str, secrets: Secrets, store: LeadStore, **options) -> bool:
+    try:
+        return show(provider_id, secrets, store, **options)
+    except RequestFailed as exc:
+        raise SetupError("telegram_token_invalid" if exc.status in (401, 404) else "telegram_unreachable") from exc
+
+
+def send_talk(data: dict, secrets: Secrets, store: LeadStore) -> dict:
+    """تغيّر شيء مع معلن من اللوحة: يُحفظ رده إن لُصق هناك، ثم تظهر المحادثة في الجروب."""
+    provider_id = str(data.get("id", ""))
+    if answer := str(data.get("answer") or "").strip():
+        record(provider_id, answer, str(data.get("by", "")), store)
+    if not secrets.telegram_bot_token or not secrets.telegram_chat_id:
+        raise SetupError("telegram_not_ready")
+    return {"sent": True, "cards": int(_show(provider_id, secrets, store, fresh=data.get("fresh") is True))}
 
 
 def tell_owner(data: dict, secrets: Secrets) -> dict:
@@ -117,6 +127,8 @@ def run(data: dict, secrets: Secrets, path: Path = ENV_PATH, store: LeadStore | 
             return send_daily(data, secrets, store)
         if step == "asks" and store:
             return send_asks(data, secrets, store)
+        if step == "talk" and store:
+            return send_talk(data, secrets, store)
         if step == "owner":
             return tell_owner(data, secrets)
         return send_test(secrets)

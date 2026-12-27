@@ -7,6 +7,7 @@ import { formatAgo, formatNumber } from "@/lib/format";
 import { httpsUrl } from "@/lib/url";
 import { usePersonName } from "@/providers/ViewerProvider";
 import type { Provider } from "@/types/providers";
+import { Conversation } from "./Conversation";
 import { ProviderPost } from "./ProviderPost";
 
 function AskedRow({ provider }: { provider: Provider }) {
@@ -25,6 +26,7 @@ function AskedRow({ provider }: { provider: Provider }) {
   return (
     <li className="flex flex-col gap-2 border-t border-line p-4 first:border-t-0 sm:px-6">
       <ProviderPost provider={provider} />
+      <Conversation messages={provider.messages} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span className={status === "quoted" ? "font-semibold text-good" : "font-semibold"}>
           {t(`prices.status.${status}`)}

@@ -65,24 +65,3 @@ def keyboard(lead: Lead, decided: bool = False) -> dict:
     if len(f"replied:{lead.id}".encode()) <= MAX_CALLBACK:
         rows.append([{"text": label, "callback_data": f"{action}:{lead.id}"} for action, label in actions.items()])
     return {"inline_keyboard": rows}
-
-
-PROVIDER = "provider:"  # في جدول cards، ليُعرف المعلن من الطلب
-TASKS = "ABCDEF"
-
-
-def provider_text(provider: dict, message: str, state: str = "") -> str:
-    ad = provider["text"][:MAX_LEAD_TEXT // 2]
-    head = f"💰 معلن على {escape(provider['platform'])}\n{escape(ad)}"
-    if state:
-        return f"{head}\n\n<b>{escape(state)}</b>"
-    return f"{head}\n\nالمس الرسالة لنسخها، وابعتها له من الإعلان:\n<code>{escape(message)}</code>"
-
-
-def provider_keyboard(provider: dict, task: str = "") -> dict:
-    """بلا task تختفي أزرار القرار بعد الضغط."""
-    rows = [[{"text": "افتح الإعلان", "url": provider["url"]}]]
-    if task:
-        rows.append([{"text": "✅ بعتله", "callback_data": f"ask{task}:{provider['id']}"},
-                     {"text": "✖️ مش مناسب", "callback_data": f"unfit:{provider['id']}"}])
-    return {"inline_keyboard": rows}
