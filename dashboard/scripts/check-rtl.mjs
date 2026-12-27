@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // Logical classes only, and no raw colours outside globals.css.
 import { readFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const PHYSICAL =
   /(?<![\w-])-?(?:ml|mr|pl|pr|left|right|border-l|border-r|rounded-l|rounded-r|text-left|text-right)(?:-[\w[\].%/]+)?(?=[\s"'`])/g;
 const COLOUR = /#[0-9a-fA-F]{3,8}\b|\boklch\(|\brgba?\(/g;
-const root = new URL("../src/", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../src/", import.meta.url));
 const problems = [];
 for (const file of readdirSync(root, { recursive: true })) {
   if (!file.endsWith(".tsx") || file.includes(".test.")) continue;
