@@ -56,15 +56,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def use_utf8() -> None:
+    """Windows يكتب بترميز آخر، فتضيع العربية بين اللوحة والأداة، ويقف --help."""
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+
+
 def setup_logging() -> None:
     # طلبات الطلاب وجلسة تيليجرام: لا يقرؤها مستخدم آخر على الجهاز
     for folder in (DATA_DIR, LOGS_DIR):
         folder.mkdir(exist_ok=True)
         folder.chmod(0o700)
-    # Windows يكتب بترميز آخر، فتضيع العربية بين اللوحة والأداة
-    for stream in (sys.stdin, sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8")
     path = LOGS_DIR / "app.log"
     try:
         if path.exists() and path.stat().st_size > MAX_LOG_BYTES:
@@ -266,6 +269,7 @@ def reclassify(config: dict) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    use_utf8()
     args = parse_args(argv)
     setup_logging()
     try:

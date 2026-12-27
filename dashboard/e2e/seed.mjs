@@ -1,8 +1,9 @@
 // Builds e2e/.data: a small config.yaml and leads.db with one lead per browser project for the tests that write.
 import { chmodSync, cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
 
-const dir = new URL("./.data/", import.meta.url).pathname;
+const dir = fileURLToPath(new URL("./.data/", import.meta.url));
 rmSync(dir, { recursive: true, force: true });
 mkdirSync(`${dir}data`, { recursive: true });
 writeFileSync(
@@ -35,7 +36,7 @@ search_engine: {}
 );
 // A copy of the real Python tool, so adding a request is tested through it. Its folder is this one, so it writes
 // here only, and the wrapper lets nothing but --add and --handoff through: a test must never open Chrome or search.
-const tool = new URL("../../", import.meta.url).pathname;
+const tool = fileURLToPath(new URL("../../", import.meta.url));
 cpSync(`${tool}src`, `${dir}src`, { recursive: true });
 cpSync(`${tool}main.py`, `${dir}main.py`);
 mkdirSync(`${dir}.venv/bin`, { recursive: true });

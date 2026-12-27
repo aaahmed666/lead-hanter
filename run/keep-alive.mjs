@@ -4,6 +4,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { stopTree } from "./stop.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const PORT = process.env.PORT ?? "3010";
@@ -97,7 +98,7 @@ function service(name, script, check, startMs, maxFails) {
     one.once("exit", gone).once("error", gone);
   };
   return {
-    stop: () => child?.kill(),
+    stop: () => stopTree(child),
     async tend() {
       if (await check()) {
         fails = 0;
@@ -114,7 +115,7 @@ function service(name, script, check, startMs, maxFails) {
       }
       fails = 0;
       log(`${name} does not answer`);
-      if (child) child.kill();
+      if (child) stopTree(child);
       else start();
       return false;
     },

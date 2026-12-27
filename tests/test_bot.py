@@ -114,7 +114,7 @@ def test_a_reply_to_a_card_is_a_lesson_without_contact_details(bot, sent, lead):
     bot.handle(note("ده إعلان | رقمه 0551234567"))
     bot.handle(note("ومكرر", user=MATE))
     assert decision(bot, lead)["note"] == "ده إعلان / رقمه [محذوف]\nومكرر"
-    lines = [line for line in bot.lessons_path.read_text().splitlines() if line.startswith("- ")]
+    lines = [line for line in bot.lessons_path.read_text(encoding="utf-8").splitlines() if line.startswith("- ")]
     assert len(lines) == 2 and "غلط" in lines[0] and lead.id in lines[0] and "0551234567" not in lines[0]
     assert sent[-1][1]["reply_parameters"] == {"message_id": 200}
 
