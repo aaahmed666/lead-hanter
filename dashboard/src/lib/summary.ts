@@ -10,6 +10,8 @@ interface Day {
   prices: PricesPage;
   /** When the last search ended well, or null. */
   searchedAt: string | null;
+  /** The Telegram groups the reader joined by itself in the last day. */
+  joined: string[];
 }
 
 const since = (iso: string | null, now: number) => iso !== null && now - Date.parse(iso) < DAY_MS;
@@ -21,7 +23,7 @@ function searchLine(searchedAt: string | null, now: number): string {
 }
 
 /** The evening message to the team, in Arabic like their other work texts, and the requests to send with it. */
-export function summaryOf({ leads, tasks, prices, searchedAt }: Day, now = Date.now()) {
+export function summaryOf({ leads, tasks, prices, searchedAt, joined }: Day, now = Date.now()) {
   const requests = leads.filter((lead) => kindOf(lead) === "request" && !isAbroad(lead));
   const found = requests.filter((lead) => since(lead.collected_at, now)).length;
   const answered = requests.filter((lead) => stageOf(lead) && since(lead.stage_at, now)).length;
@@ -40,6 +42,8 @@ export function summaryOf({ leads, tasks, prices, searchedAt }: Day, now = Date.
     `للسؤال: ${prices.new_total} معلن جديد، وباقي ${prices.left_today} رسايل النهارده`,
     "",
     searchLine(searchedAt, now),
+    `جروبات تيليجرام جديدة اشتركنا فيها: ${joined.length}`,
+    ...joined.map((title) => `- ${title}`),
     `المهام: ${tasks.length - open.length} من ${tasks.length}`,
     ...open.map((task) => `- ${task.title}`),
   ];

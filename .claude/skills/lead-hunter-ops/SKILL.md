@@ -12,7 +12,8 @@ description: Running, changing, testing or pushing the lead-hunter tool and its 
 - Before a build or a phrase test, set the timer off and wait for the running `main.py` by its process id. `pgrep -f "main.py"` inside a waiting loop finds the loop itself and never ends.
 
 ## Telegram group reader
-- `src/telegram_reader.py` reads every joined group whose title matches `telegram_reader.group_words` in `config.yaml`, and alerts at once. It never reads private chats and its client refuses any request that is not a read. Keep it that way.
+- `src/telegram_reader.py` reads every joined group whose title matches `telegram_reader.group_words` in `config.yaml`, and alerts at once. It never reads private chats and its client refuses any request that is not a read, except joining a public group. Keep it that way.
+- `src/groups.py`, in the same process, joins five public student groups a day by itself. See the `student-groups` skill.
 - The user signs in alone, in a terminal: `.venv/bin/python main.py --telegram-login`. Never ask for or type the code, `api_hash` or password.
 - The dashboard server starts it, restarts it after a minute, and shows its state on the search page. `data/telegram.session` opens the user's account: never read, copy or push it.
 

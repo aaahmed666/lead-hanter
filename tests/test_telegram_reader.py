@@ -64,7 +64,7 @@ def test_private_group_link():
     functions.messages.SendMessageRequest("me", "x"), functions.channels.JoinChannelRequest("x"),
     functions.messages.ReadHistoryRequest("x", 0), [functions.messages.SendMessageRequest("me", "x")],
 ])
-def test_client_refuses_anything_but_reading(request_):
+def test_client_refuses_anything_but_reading_and_the_joiner(request_):
     async def call():
         client = reader.ReadOnlyClient(None, 1, "hash")
         await client(request_)
