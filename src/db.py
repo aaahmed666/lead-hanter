@@ -247,6 +247,18 @@ class LeadStore:
         return [dict(row) for row in self.conn.execute(
             "SELECT at, side, by, text FROM provider_messages WHERE provider_id = ? ORDER BY id", (provider_id,))]
 
+    def stop_provider(self, provider_id: str) -> bool:
+        """لا متابعة معه بعد الآن. سعره إن وُجد يبقى محسوبًا. False إذا كانت متوقفة من قبل."""
+        with self.conn:
+            return self.conn.execute("UPDATE providers SET status = 'closed' WHERE id = ? AND status IN ('asked', 'quoted')",
+                                     (provider_id,)).rowcount == 1
+
+    def resume_provider(self, provider_id: str) -> bool:
+        with self.conn:
+            return self.conn.execute(
+                """UPDATE providers SET status = CASE WHEN price IS NULL THEN 'asked' ELSE 'quoted' END
+                   WHERE id = ? AND status = 'closed' AND asked_at IS NOT NULL""", (provider_id,)).rowcount == 1
+
     def note_provider(self, provider_id: str, note: str) -> None:
         with self.conn:
             self.conn.execute("UPDATE providers SET note = ? WHERE id = ?", (note, provider_id))
