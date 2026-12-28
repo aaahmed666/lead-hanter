@@ -21,7 +21,7 @@ Audience: students in Saudi Arabia only. Write in Saudi dialect. No landing page
 - Packages are installed once in `studio/`. Run every project from there; do not add a `package.json` or `node_modules` to a project folder.
 
 ## Reels
-- Plugin `hyperframes`. Copy `studio/reels/01-last-version/` as a start: 1080x1920, 15 s, one GSAP timeline.
+- Plugin `hyperframes`. Copy `studio/reels/01-last-version/` as a start: 1080x1920, 23 s, one GSAP timeline. The spoken times are in its `const T` line, and `sfx.py` reads the same line. The published file is `akhernoskha-malafak-nihai.mp4`; `reel-01.mp4` is the first version, without speech.
 - Set `HYPERFRAMES_NO_TELEMETRY=1 DO_NOT_TRACK=1`. The npm package is pinned to 0.8.61 in `studio/package.json` for this Node version.
 - `<html dir="rtl">` breaks the render: put `direction: rtl` on text elements.
 - Look at snapshots of every scene for overlapping text before the render.
@@ -40,6 +40,14 @@ Audience: students in Saudi Arabia only. Write in Saudi dialect. No landing page
 - Style text: "Native Saudi man from Riyadh, authentic Najdi Saudi dialect (not Modern Standard Arabic, not Egyptian). Young, warm, friendly, natural conversational storytelling, medium-brisk pace."
 - Say in the caption that the voice is made with AI. Google may use text from the free plan to improve its products, so send no private data.
 - Write "Python" in Latin letters; «بايثون» was mispronounced. Claude cannot hear: the user approves the sound.
+
+## Publishing
+The company has four pages: X, TikTok, Facebook and a Telegram channel, all `akhernoskha`. After a clear yes from the user, publish from their Chrome. Check the active account before each one.
+- X: `x.com/compose/post`, under 280 characters.
+- TikTok: `tiktok.com/tiktokstudio/upload`. Pick each hashtag from the list, or it stays plain text. Under "Show more", turn on "AI-generated content" and "Disclose post content" with "Your brand". The post stays "Only me" during a review of a few minutes.
+- Facebook: switch to the page, and type the text after the video has loaded, because the form resets. Turn on the AI label and leave the paid promotion off. Switch back to the personal profile when done.
+- Telegram: Enter sends the message, so paste the whole caption. Readers cannot write to a channel: point to the WhatsApp link in its description.
+- Write the links in `studio/posts/`.
 
 ## Tools
 Installed: hyperframes, canva, runway-api (paid credits). Canva and Runway need the user's sign-in through /mcp. Metricool or Buffer only schedule; the writing is ours.
