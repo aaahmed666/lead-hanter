@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from selenium.common.exceptions import InvalidSessionIdException, WebDriverException
 
 import main
 from src.collectors import COLLECTORS
@@ -72,6 +73,28 @@ def test_agents_share_one_browser(config, monkeypatch):
         collector.config = {**config, "search_queries": [query]}
         collector.run()
     assert opened == [1]
+
+
+def test_a_browser_that_died_is_opened_again_for_the_same_phrase(config, monkeypatch):
+    collector = SearchEngineCollector({**config, "search_queries": [X, FB]}, Secrets())
+    opened, found = [], [Lead("x", "سؤال", "https://x.com/a/status/1")]
+
+    class Driver:
+        def __init__(self):
+            opened.append(self)
+
+        def quit(self):
+            raise WebDriverException("gone")
+
+    def search(driver, engine, query):
+        if driver is opened[0]:
+            raise InvalidSessionIdException
+        return found
+    monkeypatch.setattr(collector, "_start_driver", Driver)
+    monkeypatch.setattr(collector, "_search", search)
+    monkeypatch.setattr("src.collectors.search_engine.time.sleep", lambda s: None)
+    assert len(list(collector.collect())) == 2
+    assert len(opened) == 2 and collector.query_status == {X: "ok", FB: "ok"}
 
 
 def test_second_engine_is_not_asked_when_the_first_found_nothing(config, monkeypatch):

@@ -547,7 +547,7 @@
   },
   "prices": {
     "title": "Prices",
-    "intro": "Ask the people who advertise the service, record what they answer, and see what to charge. The tool never sends: copy the message and send it yourself.",
+    "intro": "Ask the people who advertise the service, record what they answer, and see what to charge. The tool never sends: copy the message and send it from your personal account, not the company's.",
     "tableTitle": "Price of each task",
     "tableHint_one": "Our price shows after {{formatted}} answer, with 35% for the company.",
     "tableHint_other": "Our price shows after {{formatted}} answers, with 35% for the company.",

@@ -5,10 +5,10 @@
 import json
 import logging
 import re
-from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from html import escape
 
+from .cards import platform_name, saudi_time
 from .config import ROOT, Secrets
 from .db import LeadStore
 from .http import RequestFailed
@@ -21,7 +21,6 @@ PROVIDER = "provider:"  # في جدول cards، ليُعرف المعلن من �
 TASKS = "ABCDEF"
 US, THEM = "us", "them"
 OWNER = "owner"
-SAUDI = timezone(timedelta(hours=3))
 MAX_AD = 350
 MAX_MESSAGE = 600
 MAX_TALK = 2800  # حد رسالة Telegram 4096
@@ -41,14 +40,10 @@ def ask_message(task: str) -> str:
     return _texts()["ask"].replace("{task}", _texts()["tasks"][task])
 
 
-def _when(iso: str) -> str:
-    return datetime.fromisoformat(iso).astimezone(SAUDI).strftime("%d/%m %H:%M")
-
-
 def _line(message: dict) -> str:
     by = message["by"] if message["by"] and message["by"] != OWNER else ""
     who = f"إحنا ({escape(by)})" if by else "إحنا" if message["side"] == US else "المعلن"
-    return f"<b>{who}</b> {_when(message['at'])}\n<blockquote>{escape(message['text'][:MAX_MESSAGE])}</blockquote>"
+    return f"<b>{who}</b> {saudi_time(message['at'])}\n<blockquote>{escape(message['text'][:MAX_MESSAGE])}</blockquote>"
 
 
 def conversation(messages: list[dict]) -> str:
@@ -66,13 +61,13 @@ def conversation(messages: list[dict]) -> str:
 
 def card(provider: dict, messages: list[dict], task: str = "") -> tuple[str, dict]:
     """نص HTML وأزراره. قبل الإرسال: رسالة جاهزة وزر «بعتله». بعده: المحادثة."""
-    parts = [f"💰 معلن على {escape(provider['platform'])}\n<blockquote>{escape(provider['text'][:MAX_AD])}"
+    parts = [f"💰💰💰 <b>معلن على {platform_name(provider['platform'])}</b> 💰💰💰\n<blockquote>{escape(provider['text'][:MAX_AD])}"
              f"</blockquote>\n{escape(provider['url'])}"]
     rows = [[{"text": "افتح الإعلان", "url": provider["url"]}]]
     if messages:
         parts.append(f"💬 المحادثة، بتوقيت السعودية\n{conversation(messages)}")
     if provider["status"] == "new" and task:
-        parts.append(f"المس الرسالة لنسخها، وابعتها له من الإعلان:\n<code>{escape(ask_message(task))}</code>")
+        parts.append(f"المس الرسالة لنسخها، وابعتها له من <b>حسابك الشخصي</b>، مش حساب الشركة:\n<code>{escape(ask_message(task))}</code>")
         rows.append([{"text": "✅ بعتله", "callback_data": f"ask{task}:{provider['id']}"},
                      {"text": "✖️ مش مناسب", "callback_data": f"unfit:{provider['id']}"}])
     elif provider["status"] == "quoted":

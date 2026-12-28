@@ -9,12 +9,14 @@ import logging
 import random
 import time
 from collections.abc import Iterator
+from contextlib import suppress
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, quote_plus, urlparse
 
 from selenium import webdriver
 from selenium.common.exceptions import (
-    StaleElementReferenceException, TimeoutException, WebDriverException,
+    InvalidSessionIdException, NoSuchWindowException, StaleElementReferenceException, TimeoutException,
+    WebDriverException,
 )
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
@@ -66,19 +68,26 @@ class SearchEngineCollector(Collector):
 
     def close(self) -> None:
         if self._driver:
-            self._driver.quit()
+            with suppress(WebDriverException):  # قد يكون المتصفح أُغلق من قبل
+                self._driver.quit()
             self._driver = None
 
     def collect(self) -> Iterator[Lead]:
         for query in self.config["search_queries"]:
             if not self._engines or self.out_of_time():
                 break
-            self._driver = self._driver or self._start_driver()
-            for lead in self._search_with_fallback(self._driver, query, self._engines):
+            leads = self._search_with_fallback(self._open_driver(), query, self._engines)
+            if self._driver is None:  # وقع المتصفح، مثلًا بعد نوم الجهاز: الصيغة نفسها مرة أخرى بمتصفح جديد
+                leads = self._search_with_fallback(self._open_driver(), query, self._engines)
+            for lead in leads:
                 lead.query = query
                 yield lead
         if not self._engines:
             log.warning("كل محركات البحث محجوبة الآن؛ لا نتائج إضافية من هذا المصدر")
+
+    def _open_driver(self) -> webdriver.Chrome:
+        self._driver = self._driver or self._start_driver()
+        return self._driver
 
     def _start_driver(self) -> webdriver.Chrome:
         options = webdriver.ChromeOptions()
@@ -104,6 +113,9 @@ class SearchEngineCollector(Collector):
             except WebDriverException as exc:
                 log.warning("فشل %s: %s", engine["name"], type(exc).__name__)
                 self._mark_failed(query)
+                if isinstance(exc, (InvalidSessionIdException, NoSuchWindowException)):
+                    self.close()
+                    break
                 continue
             finally:
                 time.sleep(random.uniform(*self.settings["delay_seconds"]))

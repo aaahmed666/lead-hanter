@@ -61,7 +61,7 @@ provider_queries:
   - 'site:instagram.com "خدمات طلابية"'
   - 'site:instagram.com "تحليل احصائي"'
   - 'site:tiktok.com "خدمات طلابية"'
-  - 'site:linkedin.com "تحليل احصائي" السعودية'
+  - 'site:linkedin.com/posts تحليل احصائي السعودية'
   - 'site:threads.com "خدمات طلابية"'
   - 'site:snapchat.com "خدمات طلابية"'
   - 'site:youtube.com "تحليل احصائي" SPSS'
@@ -154,7 +154,7 @@ search_queries:
   - 'site:discord.com "مشروع التخرج"'
   - 'site:instagram.com "استبيان" طلاب جامعة'
   - 'site:youtube.com "مشروع التخرج" جامعة الملك'
-  - 'site:linkedin.com "مشروع تخرج"'
+  - 'site:linkedin.com/posts مشروع تخرج السعودية'
 
 # التغطية: كل موضوع مع كل جامعة على كل مجموعة منصات، بالدور.
 # يبدأ كل تشغيل بما لم يُبحث عنه بعد، ثم بالأقدم.
