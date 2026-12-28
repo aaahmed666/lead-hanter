@@ -260,7 +260,7 @@ def test_the_group_follows_the_whole_conversation(bot, sent, ask):
     assert (shown["chat_id"], shown["message_id"]) == ("-100", 102) and AD.url in text
     assert text.startswith("💰💰💰 <b>معلن على إكس")
     places = [text.index(part) for part in ("معتمد", "10,000", "200 &lt;ريال&gt;", "تمام، نبدأ بكرة")]
-    assert places == sorted(places) and "إحنا (Atef)" in text and "0551234567" not in text
+    assert "مستنيين رده" in text and places == sorted(places) and "إحنا (Atef)" in text and "0551234567" not in text
     assert [one["side"] for one in bot.store.messages("x-shop")] == ["us", "them", "us"]
     assert bot.store.provider("x-shop")["note"].startswith("السعر 200")
 
@@ -271,6 +271,7 @@ def test_a_change_in_the_dashboard_reaches_the_group(bot, sent, ask):
     assert telegram_setup.run(talk, SECRETS, store=bot.store) == {"sent": True, "cards": 1}
     assert [name for name, _ in sent[-2:]] == ["editMessageText", "sendMessage"]
     assert "كم السعر؟" in sent[-1][1]["text"] and "250 ريال" in sent[-1][1]["text"]
+    assert "رد علينا" in sent[-1][1]["text"] and "مستنيين رده" not in sent[-1][1]["text"]
     # الرد على أي من الرسالتين يصل إلى المعلن نفسه
     bot.handle(note("خلال يومين", reply_to=100 + len(sent)))
     assert bot.store.messages("x-shop")[-1]["text"] == "خلال يومين"

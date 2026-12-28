@@ -28,6 +28,7 @@ OUR_ANSWER_RE = re.compile(r"^\s*رديت(?:\s+عليه)?\s*[:：\n]\s*")
 STATES = {"new": "", "closed": "✖️ مقفول.",
           "asked": "⏳ مستنيين رده. لما يرد، الصق كلامه كرد على الرسالة دي. "
                    "ولو كتبت له تاني، ابدأ بـ «رديت:» وبعدها اللي كتبته."}
+ANSWERED = "📩 رد علينا، والدور علينا. لما ترد عليه، اكتب هنا «رديت:» وبعدها اللي كتبته."
 
 
 @lru_cache(maxsize=None)
@@ -72,6 +73,8 @@ def card(provider: dict, messages: list[dict], task: str = "") -> tuple[str, dic
                      {"text": "✖️ مش مناسب", "callback_data": f"unfit:{provider['id']}"}])
     elif provider["status"] == "quoted":
         parts.append(f"<b>💵 السعر: {provider['price']:g} ريال</b>")
+    elif provider["status"] == "asked" and messages and messages[-1]["side"] == THEM:
+        parts.append(f"<b>{ANSWERED}</b>")
     elif state := STATES[provider["status"]]:
         parts.append(f"<b>{state}</b>")
     return "\n\n".join(parts), {"inline_keyboard": rows}
