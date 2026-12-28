@@ -8,6 +8,7 @@ description: Posts, images, reels, videos and voice for the company آخر نس�
 Audience: students in Saudi Arabia only. Write in Saudi dialect. No landing page. The public WhatsApp number is `CONTACT_ATEF` in `lead-hunter/.env`; never write it in a repo.
 
 ## Limits
+- Captions, posts and scripts follow the user's `ai-tells` skill before anyone sees them.
 - Never sell or promise a finished project or thesis for the student to hand in as their own. The message is: understand it, finish it, explain it.
 - No «حل واجبات» ads, invented testimonials, grade promises, or film scenes and actors' faces.
 - Show every post or video to the user and publish only after a clear yes.
@@ -28,14 +29,16 @@ Audience: students in Saudi Arabia only. Write in Saudi dialect. No landing page
 - For anime or cartoon videos use the `anime-video` skill, and for a speaking photo `talking-photo`. Never draw anime characters in code: the user rejected it. Stick figures are fine.
 
 ## Stickman film
-- `studio/intro/01-stickman/`: `node film.mjs tall|wide out.mp4` draws it, `node film.mjs wide out.png 3,12,20` makes a review sheet, `node mix.mjs film.mp4 out.mp4 [voice.wav]` adds music, effects and the voice.
-- Every scene and caption follows `audio/words.json` (47 words). For a new voice, replace that file with its word timings and render again.
+- `studio/intro/01-stickman/`: `node film.mjs tall|wide out.mp4` draws it, `node film.mjs wide out.png 3,12,20` makes a review sheet, `node mix.mjs film.mp4 out.mp4` adds the voice, music and effects. The finished films are `intro-tall.mp4` and `intro-wide.mp4`.
+- Every scene and caption follows the word times in `audio/koda.json`. For a new recording, add its pauses to `retime.py`, run it, then render with `VOICE=<name>`.
 - Keep the Kevin MacLeod credit on the end card: the music licence asks for it.
 
 ## Voice
 - Narration text needs full Saudi-dialect diacritics. The user rejected Microsoft's Saudi voice (Edge TTS, Hamed): it sounds like formal Arabic.
 - The local model took 6 to 22 minutes a sentence and sounded harsh and flat. Do not go back to it.
-- Plan: ElevenLabs with an Arabic Saudi voice. The free plan has no commercial licence; ask before paying.
+- **The company voice is Koda**, chosen by the user on 28 December 2026: Google AI Studio, Generate speech, model Gemini 3.8 Flash TTS, speaker Koda. Free, in the user's own account.
+- Style text: "Native Saudi man from Riyadh, authentic Najdi Saudi dialect (not Modern Standard Arabic, not Egyptian). Young, warm, friendly, natural conversational storytelling, medium-brisk pace."
+- Say in the caption that the voice is made with AI. Google may use text from the free plan to improve its products, so send no private data.
 - Write "Python" in Latin letters; «بايثون» was mispronounced. Claude cannot hear: the user approves the sound.
 
 ## Tools
