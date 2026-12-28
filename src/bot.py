@@ -15,7 +15,7 @@ from .http import RequestFailed
 from .lessons import remember
 from .models import utc_now
 from .notifier import call, send_text
-from .provider_talk import OWNER, PROVIDER, TASKS, US, ask_message, record, show
+from .provider_talk import OWNER, PROVIDER, RESUME, STOP, TASKS, US, ask_message, record, show
 from .single import only_one, when_dashboard_stops
 
 log = logging.getLogger(__name__)
@@ -63,6 +63,8 @@ class Bot:
         action, _, lead_id = str(query.get("data", "")).partition(":")
         if action == "unfit" or (action[:3] == "ask" and action[3:] in tuple(TASKS)):
             return self.on_provider(query, action, lead_id)
+        if action in (STOP, RESUME):
+            return self.on_talk(query, action, lead_id)
         found = self.store.get(lead_id)
         if action not in DECISIONS or not found:
             return self.answer(query, "الطلب ده مش موجود.")
@@ -86,6 +88,15 @@ class Bot:
         task = None if action == "unfit" else action[3:]
         done = self.store.answer_provider(provider_id, task, by, ask_message(task) if task else "")
         self.answer(query, "اتسجل" if done else "اتسجل قبل كده.")
+        self.show_provider(provider_id)
+
+    def on_talk(self, query: dict, action: str, provider_id: str) -> None:
+        """إيقاف المتابعة مع معلن، أو الرجوع إليها."""
+        if action == STOP:
+            done, said = self.store.stop_provider(provider_id), "وقفت المحادثة، ومش هنكتب له تاني."
+        else:
+            done, said = self.store.resume_provider(provider_id), "رجعت المحادثة."
+        self.answer(query, said if done else "اتسجل قبل كده.")
         self.show_provider(provider_id)
 
     def show_provider(self, provider_id: str) -> None:

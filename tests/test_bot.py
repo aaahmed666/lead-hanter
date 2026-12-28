@@ -278,6 +278,34 @@ def test_a_change_in_the_dashboard_reaches_the_group(bot, sent, ask):
     assert telegram_setup.run({"step": "talk", "id": "nope"}, SECRETS, store=bot.store) == {"sent": True, "cards": 0}
 
 
+def buttons(json):
+    return [b.get("callback_data", "").split(":")[0] for row in json["reply_markup"]["inline_keyboard"] for b in row]
+
+
+@pytest.mark.parametrize("price, status", [(None, "asked"), (250, "quoted")])
+def test_a_conversation_can_be_stopped_and_taken_up_again(bot, sent, ask, price, status):
+    bot.handle(press_provider("askD"))
+    if price:
+        bot.store.conn.execute("UPDATE providers SET price = ?, status = 'quoted'", (price,))
+    bot.show_provider("x-shop")
+    assert "stop" in buttons(sent[-1][1])
+    bot.handle(press_provider("stop", MATE))
+    bot.handle(press_provider("stop"))
+    saved = bot.store.provider("x-shop")
+    assert (saved["status"], saved["price"]) == ("closed", price)
+    assert "متوقفة" in sent[-1][1]["text"] and buttons(sent[-1][1])[-1] == "resume"
+    bot.handle(press_provider("resume"))
+    assert bot.store.provider("x-shop")["status"] == status and "stop" in buttons(sent[-1][1])
+
+
+def test_only_a_started_conversation_can_be_stopped(bot, sent, ask):
+    bot.handle(press_provider("stop"))
+    assert bot.store.provider("x-shop")["status"] == "new"
+    bot.handle(press_provider("unfit"))
+    bot.handle(press_provider("resume"))
+    assert bot.store.provider("x-shop")["status"] == "closed"
+
+
 def test_a_long_conversation_fits_in_one_message(bot, ask):
     for _ in range(30):
         bot.store.add_message("x-shop", "them", "ا" * 600)

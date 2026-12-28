@@ -25,7 +25,9 @@ MAX_AD = 350
 MAX_MESSAGE = 600
 MAX_TALK = 2800  # حد رسالة Telegram 4096
 OUR_ANSWER_RE = re.compile(r"^\s*رديت(?:\s+عليه)?\s*[:：\n]\s*")
-STATES = {"new": "", "closed": "✖️ مقفول.",
+STOP, RESUME = "stop", "resume"
+STOPPED = "⏹ المحادثة متوقفة، ومش هنكتب له تاني."
+STATES = {"new": "", "closed": "✖️ مش مناسب.",
           "asked": "⏳ مستنيين رده. لما يرد، الصق كلامه كرد على الرسالة دي. "
                    "ولو كتبت له تاني، ابدأ بـ «رديت:» وبعدها اللي كتبته."}
 ANSWERED = "📩 رد علينا، والدور علينا. لما ترد عليه، اكتب هنا «رديت:» وبعدها اللي كتبته."
@@ -71,12 +73,17 @@ def card(provider: dict, messages: list[dict], task: str = "") -> tuple[str, dic
         parts.append(f"المس الرسالة لنسخها، وابعتها له من <b>حسابك الشخصي</b>، مش حساب الشركة:\n<code>{escape(ask_message(task))}</code>")
         rows.append([{"text": "✅ بعتله", "callback_data": f"ask{task}:{provider['id']}"},
                      {"text": "✖️ مش مناسب", "callback_data": f"unfit:{provider['id']}"}])
+    elif provider["status"] == "closed" and provider["asked_at"]:
+        parts.append(f"<b>{STOPPED}</b>")
+        rows.append([{"text": "▶️ كمّل المحادثة", "callback_data": f"{RESUME}:{provider['id']}"}])
     elif provider["status"] == "quoted":
         parts.append(f"<b>💵 السعر: {provider['price']:g} ريال</b>")
     elif provider["status"] == "asked" and messages and messages[-1]["side"] == THEM:
         parts.append(f"<b>{ANSWERED}</b>")
     elif state := STATES[provider["status"]]:
         parts.append(f"<b>{state}</b>")
+    if provider["status"] in ("asked", "quoted"):
+        rows.append([{"text": "⏹ وقف المحادثة", "callback_data": f"{STOP}:{provider['id']}"}])
     return "\n\n".join(parts), {"inline_keyboard": rows}
 
 

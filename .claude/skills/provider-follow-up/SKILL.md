@@ -18,6 +18,8 @@ The user asked for this on 28 Dec 2026. It runs in the user's own Chrome, a few 
 6. They refuse: `{"id","action":"closed"}`, and do not write again.
 7. No answer for two days: one reminder, the text in `dashboard/src/lib/askTexts.json`, then `{"id","action":"reminded"}`. Never a second one.
 
+8. «⏹ وقف المحادثة» on the group card, or a closed provider: no more messages to them at all. Read the status again right before each send, because a teammate may have pressed it a moment ago. «▶️ كمّل المحادثة» brings them back.
+
 ## What to answer without asking the user
 Only what clears up our own question: the size of the task as written in `askTexts.json` (10,000 words is about 40 pages), what is and is not included, the price, the time, the revisions, and a short thank you once the price is known. Short, polite, in the same style as the question.
 
