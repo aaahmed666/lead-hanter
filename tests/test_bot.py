@@ -6,7 +6,7 @@ import pytest
 from src import bot as bot_module
 from src import notifier, telegram_setup
 from src.bot import Bot, poll
-from src.cards import card_text, keyboard
+from src.cards import LOOKS, card_text, keyboard
 from src.config import Secrets
 from src.db import LeadStore
 from src.http import RequestFailed
@@ -53,6 +53,21 @@ def bot(tmp_path, sent, lead):
 def press(action, lead, user=OWNER, chat=GROUP):
     return {"callback_query": {"id": "q", "data": f"{action}:{lead.id}", "from": user,
                                "message": {"message_id": 101, "chat": chat}}}
+
+
+def test_requests_from_every_platform_reach_the_group_each_with_its_own_look(bot, sent):
+    platforms = [*LOOKS, "other"]
+    found = [Lead(one, f"{QUESTION} {one}", f"https://e.com/{one}", score=9, country="sa",
+                  published_at="2026-12-28T00:56:18+00:00") for one in platforms]
+    bot.store.save_new(found)
+    pending = bot.store.pending(7, 50, 30)
+    assert {lead.platform for lead in pending} == set(platforms)
+    assert notifier.send_digest(pending, SECRETS, bot.store) == len(platforms)
+    texts = [json["text"] for name, json in sent[-len(platforms):]]
+    assert {json["chat_id"] for _, json in sent[-len(platforms):]} == {"-100"}
+    assert len({text.split(" ")[0] for text in texts}) == len(platforms)
+    assert all("طالب على" in text and "28/12 03:56" in text and "💰" not in text for text in texts)
+    assert bot.store.pending(7, 50, 30) == []
 
 
 def decision(bot, lead):
@@ -218,6 +233,7 @@ def press_provider(action, user=OWNER):
 
 def test_a_provider_message_goes_to_the_team_and_never_to_the_provider(bot, sent, ask):
     assert ask["chat_id"] == "-100" and f"<code>{ask_message('D')}</code>" in ask["text"] and "&lt;معتمد&gt;" in ask["text"]
+    assert "حسابك الشخصي" in ask["text"]
     assert {json["chat_id"] for name, json in sent if name == "sendMessage"} == {"-100"}
     assert all(len(b["callback_data"].encode()) <= 64 for b in ask["reply_markup"]["inline_keyboard"][1])
 
@@ -242,6 +258,7 @@ def test_the_group_follows_the_whole_conversation(bot, sent, ask):
     name, shown = [one for one in sent if one[0] == "editMessageText"][-1]
     text = shown["text"]
     assert (shown["chat_id"], shown["message_id"]) == ("-100", 102) and AD.url in text
+    assert text.startswith("💰💰💰 <b>معلن على إكس")
     places = [text.index(part) for part in ("معتمد", "10,000", "200 &lt;ريال&gt;", "تمام، نبدأ بكرة")]
     assert places == sorted(places) and "إحنا (Atef)" in text and "0551234567" not in text
     assert [one["side"] for one in bot.store.messages("x-shop")] == ["us", "them", "us"]
