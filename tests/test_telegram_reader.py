@@ -131,3 +131,20 @@ def test_reader_stops_when_the_dashboard_closes_its_end():
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     assert child.stdout.readline().strip() == "up"
     assert child.communicate("")[0].strip() == "True"
+
+
+def test_company_login_has_its_own_session(tmp_path, monkeypatch):
+    new, kept = tmp_path / "new", tmp_path / "company"
+    monkeypatch.setattr(reader, "NEW_SESSION", new)
+    monkeypatch.setattr(reader, "COMPANY_SESSION", kept)
+    monkeypatch.setattr(reader, "LOCK", tmp_path / "lock")
+    asked = []
+
+    async def fake(session, api_id, api_hash):
+        asked.append(session)
+        session.with_suffix(".session").write_text("s")
+        return "آخر نسخة"
+    monkeypatch.setattr(reader, "_login", fake)
+    secrets = Secrets(telegram_api_id="1", telegram_api_hash="h")
+    assert reader.login(secrets, tmp_path / ".env", company=True) == 0
+    assert asked == [new] and kept.with_suffix(".session").exists()
