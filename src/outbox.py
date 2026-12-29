@@ -9,7 +9,7 @@ from pathlib import Path
 
 from telethon.errors import (FloodWaitError, InputUserDeactivatedError, PeerFloodError, RPCError,
                              UserIsBlockedError, UserPrivacyRestrictedError)
-from telethon.tl.types import PeerChannel, User
+from telethon.tl.types import InputPeerUserFromMessage, PeerChannel, User
 
 from .cards import MESSAGE_URL_RE, SAUDI, card_text, followup_texts, keyboard
 from .config import Secrets
@@ -49,7 +49,8 @@ async def author_of(client, url: str):
     writer = await message.get_sender()
     if not isinstance(writer, User) or writer.bot or writer.deleted or writer.is_self:
         raise CannotSend("كاتب الرسالة مش حساب شخص")
-    return await message.get_input_sender()
+    # في جروب لم ينضم إليه الحساب لا يصل عنوان الكاتب، فيُعرف من رسالته
+    return await message.get_input_sender() or InputPeerUserFromMessage(group, message.id, writer.id)
 
 
 class Sender:
