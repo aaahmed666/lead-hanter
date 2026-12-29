@@ -150,7 +150,9 @@ def test_a_telegram_limit_stops_sending_for_the_day(bot, calls, lead, send):
     send(FakeClient(PeerFloodError(None)))
     client = FakeClient()
     bot.handle(press(f"send:{lead.id}"))
-    assert send(client) is False and not client.sent and "بكرة" in calls[-1][1]["text"]
+    assert send(client) is False and not client.sent and "أوقف" in calls[-1][1]["text"]
+    bot.handle(press("tellB:telegram-shop", "كم السعر؟"))  # الحساب نفسه قد يسأل المعلنين
+    assert send(client, to_students=False) is False and not client.sent
 
 
 def test_a_late_press_or_a_changed_decision_is_not_sent(bot, lead, send):

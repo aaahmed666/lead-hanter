@@ -335,6 +335,11 @@ class LeadStore:
                    RETURNING *""", (auto_before, to_students)).fetchone()
         return dict(row) if row else None
 
+    def stopped_since(self, since: datetime) -> bool:
+        """أوقف تيليجرام الإرسال لأي من الطلاب أو المعلنين: قد يكون الحسابان رقمًا واحدًا."""
+        return self.conn.execute("SELECT 1 FROM outbox WHERE status = 'stopped' AND at >= ?",
+                                 (since.astimezone(timezone.utc).isoformat(timespec="seconds"),)).fetchone() is not None
+
     def log_work(self, kind: str, text: str) -> int:
         with self.conn:
             return self.conn.execute("INSERT INTO work_log (at, kind, text) VALUES (?, ?, ?)",

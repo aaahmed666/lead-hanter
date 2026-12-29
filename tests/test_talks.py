@@ -132,3 +132,8 @@ def test_the_company_account_writes_to_students_only(config, tmp_path, monkeypat
     monkeypatch.setattr(telegram_reader.Sender, "run", run)
     asyncio.run(telegram_reader._run_company(config, SECRETS, tmp_path / "a", tmp_path / "b"))
     assert started == [True]
+
+
+def test_a_limit_on_strangers_does_not_silence_who_answered(bot, talk):  # noqa: F811
+    bot.store.queue_send("telegram-x", "x", "owner", "https://t.me/group1/8", status="stopped")
+    assert talk("السلام عليكم") == [followup_texts()["intake"]]

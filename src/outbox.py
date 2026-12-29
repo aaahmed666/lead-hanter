@@ -25,6 +25,7 @@ log = logging.getLogger(__name__)
 CHECK_SECONDS = 3
 AUTO_WAIT = 20  # من يكتب على عدة رسائل يكملها قبل الرد
 SENT = "📨 اتبعتت الرسالة"
+STOPPED_BY_TELEGRAM = "تيليجرام أوقف مراسلة ناس جديدة من الحساب، فالأداة هتستنى كام يوم. ممكن ترد بنفسك"
 UNSURE = "القارئ وقف وهو بيبعت. افتح المحادثة واتأكد هي وصلت ولا لأ"
 REASONS = {UserPrivacyRestrictedError: "قافل الرسايل من اللي ما يعرفهمش", UserIsBlockedError: "عامل لنا حظر",
            InputUserDeactivatedError: "حسابه اتقفل"}
@@ -83,9 +84,10 @@ class Sender:
         elif not (found := store.get(row["target"])) or found[1]["status"] not in ("new", "reviewed"):
             return "حد من الفريق قرر فيه قبل ما تطلع"
         midnight = now.astimezone(SAUDI).replace(hour=0, minute=0, second=0, microsecond=0)
-        sent, stopped = store.sent_since(midnight, self.to_students)
-        if stopped:
-            return "تيليجرام أوقف الإرسال النهارده. جرّب بكرة"
+        # المنع لمراسلة الغرباء، ومن رد علينا ليس غريبًا
+        if not row["target"].startswith(TALK) and store.stopped_since(now - timedelta(days=self.settings["rest_days"])):
+            return STOPPED_BY_TELEGRAM
+        sent, _ = store.sent_since(midnight, self.to_students)
         if not row["target"].startswith(TALK) and sent >= self.settings["per_day"]:
             return f"وصلنا حد اليوم، {self.settings['per_day']} رسالة"
         return None
@@ -114,7 +116,7 @@ class Sender:
             reason = "مش لاقي المحادثة"
         except (FloodWaitError, PeerFloodError) as exc:
             log.warning("outbox: أوقف تيليجرام الإرسال اليوم: %s", type(exc).__name__)
-            status, reason = "stopped", "تيليجرام أوقف الإرسال النهارده. جرّب بكرة"
+            status, reason = "stopped", STOPPED_BY_TELEGRAM
         except RPCError as exc:
             log.warning("outbox: رفض تيليجرام الرسالة: %s", type(exc).__name__)
             reason = REASONS.get(type(exc), "تيليجرام رفض الرسالة")
