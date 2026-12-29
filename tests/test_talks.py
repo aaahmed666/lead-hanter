@@ -103,3 +103,32 @@ def test_the_personal_account_reads_no_private_message(config, tmp_path):
 
 def test_the_company_account_ignores_groups(talk):  # noqa: F811
     asyncio.run(talk.talks.on_private(Obj(is_private=False)))
+
+
+def test_the_company_account_writes_to_students_only(config, tmp_path, monkeypatch):
+    started = []
+
+    class Account:
+        def __init__(self, *_):
+            pass
+
+        async def connect(self):
+            pass
+
+        async def is_user_authorized(self):
+            return True
+
+        def add_event_handler(self, *_):
+            pass
+
+        async def disconnect(self):
+            pass
+
+    async def run(sender):
+        started.append(sender.to_students)
+    monkeypatch.setattr(telegram_reader, "company_ready", lambda: True)
+    monkeypatch.setattr(telegram_reader, "ReadOnlyClient", Account)
+    monkeypatch.setattr(telegram_reader, "_credentials", lambda _: (1, "h"))
+    monkeypatch.setattr(telegram_reader.Sender, "run", run)
+    asyncio.run(telegram_reader._run_company(config, SECRETS, tmp_path / "a", tmp_path / "b"))
+    assert started == [True]

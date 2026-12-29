@@ -34,8 +34,10 @@ from .talks import Talks
 
 log = logging.getLogger(__name__)
 SESSION = ROOT / "data" / "telegram"  # يضيف Telethon اللاحقة .session
-# حساب الشركة: يراسل الطلاب فقط. الحساب الشخصي يقرأ الجروبات ويسأل المعلنين
+# الحساب الذي يراسل الطلاب. قد يكون رقم صاحب الشركة نفسه، بموافقته في 29 ديسمبر 2026
 COMPANY_SESSION = ROOT / "data" / "telegram-company"
+NEW_SESSION = ROOT / "data" / "telegram-company-new"  # حتى ينتهي الدخول
+COMPANY_CHECK_SECONDS = 20
 LOCK = ROOT / "data" / "telegram.lock"
 SOURCE = "telegram_reader"
 
@@ -225,6 +227,16 @@ async def _run_company(config: dict, secrets: Secrets, db_path: Path, csv_path: 
         await client.disconnect()
 
 
+async def _keep_company(*args) -> None:
+    """يبدأ حساب الشركة بعد دخوله أو تغييره، دون إعادة تشغيل."""
+    path, tried = COMPANY_SESSION.with_suffix(".session"), None
+    while True:
+        if company_ready() and path.stat().st_ino != tried:
+            tried = path.stat().st_ino
+            await _run_company(*args)
+        await asyncio.sleep(COMPANY_CHECK_SECONDS)
+
+
 async def _listen(config: dict, secrets: Secrets, db_path: Path, csv_path: Path) -> None:
     client = ReadOnlyClient(str(SESSION), *_credentials(secrets))
     await client.connect()
@@ -248,7 +260,7 @@ async def _listen(config: dict, secrets: Secrets, db_path: Path, csv_path: Path)
             await reader.read_recent(chat)
         joining = asyncio.create_task(Joiner(client, config, db_path, csv_path, joined).run())
         sending = asyncio.create_task(Sender(client, config, secrets, db_path, csv_path, to_students=False).run())
-        company = asyncio.create_task(_run_company(config, secrets, db_path, csv_path))
+        company = asyncio.create_task(_keep_company(config, secrets, db_path, csv_path))
         stopping = asyncio.create_task(stopped.wait())
         await asyncio.wait({working, stopping}, return_when=asyncio.FIRST_COMPLETED)
         stopping.cancel()
@@ -301,7 +313,8 @@ async def _login(session: Path, api_id: int, api_hash: str) -> str:
                        code_callback=lambda: input("الكود الذي وصلك في تيليجرام: ").strip(),
                        password=lambda: getpass.getpass("كلمة سر التحقق بخطوتين: "))
     try:
-        return (await client.get_me()).first_name or ""
+        me = await client.get_me()
+        return me.first_name or "بلا اسم"
     finally:
         await client.disconnect()
 
@@ -322,12 +335,15 @@ def login(secrets: Secrets, env_path: Path = ROOT / ".env", company: bool = Fals
     SESSION.parent.mkdir(exist_ok=True)
     os.umask(0o077)  # ملف الجلسة يفتح الحساب، فلا يقرؤه غير صاحب الجهاز
     if company:
-        print("ادخل برقم حساب الشركة، لا بحسابك الشخصي.")
+        print("ادخل بالرقم الذي يراسل الطلاب.")
+        NEW_SESSION.with_suffix(".session").unlink(missing_ok=True)
     with only_one(LOCK):  # القارئ لا يفتح ملف الجلسة أثناء الدخول
         try:
-            name = asyncio.run(_login(COMPANY_SESSION if company else SESSION, int(api_id), api_hash))
+            name = asyncio.run(_login(NEW_SESSION if company else SESSION, int(api_id), api_hash))
         except RPCError as exc:
             print(f"رفض تيليجرام الدخول: {exc}. شغّل الأمر مرة أخرى.")
             return 2
+    if company:
+        os.replace(NEW_SESSION.with_suffix(".session"), COMPANY_SESSION.with_suffix(".session"))
     print(f"تم الدخول باسم {name}. القارئ سيبدأ وحده من اللوحة خلال دقيقة.")
     return 0

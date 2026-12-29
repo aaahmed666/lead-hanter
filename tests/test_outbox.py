@@ -268,3 +268,13 @@ def test_the_account_never_writes_in_a_group():
 
 def test_no_code_entity_means_nothing_to_send():
     assert shown_reply({"text": "كلام"}) == ""
+
+
+def test_one_person_with_two_requests_gets_one_first_message(bot, calls, lead, send):
+    other = Lead("telegram", "احد يعرف احد يشرح برمجة", "https://t.me/group1/9", score=8)
+    bot.store.save_new([other])
+    client = FakeClient()
+    for one in (lead, other):
+        bot.handle(press(f"send:{one.id}", f"نص {one.id}"))
+        send(client)
+    assert len(client.sent) == 1 and "كلمناه" in calls[-1][1]["text"]

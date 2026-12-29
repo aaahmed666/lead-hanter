@@ -104,6 +104,8 @@ class Sender:
                 person = await self.client.get_input_entity(int(target.removeprefix(TALK)))
             else:
                 person = await author_of(self.client, row["url"])
+                if self.to_students and self._store(lambda store: store.talk(person.user_id)):
+                    raise CannotSend("كلمناه قبل كده من طلب تاني")
             sent_id = await self.client.send_private(person, row["text"])
         except CannotSend as exc:
             reason = str(exc)
