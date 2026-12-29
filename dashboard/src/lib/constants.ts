@@ -16,8 +16,8 @@ export const MIN_QUOTES = 5;
 export const COMPANY_SHARE = 0.35;
 export const MAX_PRICE = 100_000;
 export const MAX_TASK_DAYS = 365;
-/** The Saudi hour of the Telegram summary, and how many waiting requests go with it. */
-export const SUMMARY_HOUR = 21;
+/** The hour of the morning report by the owner's clock in Egypt, and how many waiting requests go with it. */
+export const SUMMARY_HOUR = 9;
 /** The Saudi hour when the messages for the day's providers reach the group. */
 export const ASKS_HOUR = 10;
 export const SUMMARY_CARDS = 10;

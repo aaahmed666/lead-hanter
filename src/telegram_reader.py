@@ -12,11 +12,12 @@ from pathlib import Path
 
 from dotenv import set_key
 from telethon import TelegramClient, events
-from telethon.errors import RPCError
+from telethon.errors import RPCError, UsernameInvalidError, UsernameNotOccupiedError
 from telethon.tl.functions.channels import JoinChannelRequest
-from telethon.tl.functions.contacts import SearchRequest
+from telethon.tl.functions.contacts import ResolveUsernameRequest, SearchRequest
 from telethon.tl.functions.messages import SendMessageRequest
 from telethon.tl.types import InputPeerUser, InputPeerUserFromMessage, UpdateMessageID
+from telethon.utils import get_input_peer
 
 from .classify import university_of
 from .config import ROOT, Secrets
@@ -24,7 +25,7 @@ from .db import LeadStore
 from .groups import Joiner
 from .matching import contains_any
 from .models import Lead
-from .notifier import send_digest
+from .notifier import send_digest, tell_team
 from .outbox import Sender
 from .providers import offers_in
 from .scoring import evaluate, is_club, is_excluded, is_relevant
@@ -33,6 +34,8 @@ from .talks import Talks
 
 log = logging.getLogger(__name__)
 SESSION = ROOT / "data" / "telegram"  # يضيف Telethon اللاحقة .session
+# حساب الشركة: يراسل الطلاب فقط. الحساب الشخصي يقرأ الجروبات ويسأل المعلنين
+COMPANY_SESSION = ROOT / "data" / "telegram-company"
 LOCK = ROOT / "data" / "telegram.lock"
 SOURCE = "telegram_reader"
 
@@ -55,6 +58,16 @@ class ReadOnlyClient(TelegramClient):
 
     async def search_groups(self, words: str) -> list:
         return (await super().__call__(SearchRequest(q=words, limit=50))).chats
+
+    async def public_group(self, username: str):
+        """جروب عام بالاسم، ولو لم ينضم إليه الحساب. يرمي ValueError."""
+        try:
+            found = await super().__call__(ResolveUsernameRequest(username))
+        except (UsernameInvalidError, UsernameNotOccupiedError) as exc:
+            raise ValueError(username) from exc
+        if not found.chats:
+            raise ValueError(username)
+        return get_input_peer(found.chats[0])
 
     async def join_group(self, group) -> None:
         await super().__call__(JoinChannelRequest(await self.get_input_entity(group)))
@@ -133,7 +146,6 @@ class Reader:
         self.client, self.config = client, config
         self._save_args = (config, secrets, db_path, csv_path)
         self._saving = asyncio.Lock()
-        self.talks = Talks(client, config, secrets, db_path, csv_path)
 
     async def handle(self, chat, message) -> bool:
         lead = to_lead(chat, message, self.config)
@@ -148,8 +160,6 @@ class Reader:
     async def on_message(self, event) -> None:
         try:
             if not event.is_group:
-                if event.is_private:
-                    await self.talks.on_incoming(event.chat_id, event.message)
                 return
             chat = await event.get_chat()
             if is_student_group(chat, self.config["telegram_reader"]) and await self.handle(chat, event.message):
@@ -185,9 +195,34 @@ def _credentials(secrets: Secrets) -> tuple[int, str]:
 
 
 async def _read_all(reader: Reader, client) -> None:
-    await reader.talks.catch_up()
     await reader.catch_up()
     await client.run_until_disconnected()
+
+
+def company_ready() -> bool:
+    return COMPANY_SESSION.with_suffix(".session").exists()
+
+
+async def _run_company(config: dict, secrets: Secrets, db_path: Path, csv_path: Path) -> None:
+    """يراسل الطلاب ويتابع من رد منهم. غيابه أو خطؤه لا يوقف القراءة."""
+    if not company_ready():
+        return
+    client = ReadOnlyClient(str(COMPANY_SESSION), *_credentials(secrets))
+    try:
+        await client.connect()
+        if not await client.is_user_authorized():
+            log.error("telegram: انتهى دخول حساب الشركة. أعد: python main.py --telegram-login --company")
+            return
+        talks = Talks(client, config, secrets, db_path, csv_path)
+        client.add_event_handler(talks.on_private, events.NewMessage(incoming=True))
+        client.add_event_handler(talks.on_outgoing, events.NewMessage(outgoing=True))
+        await talks.catch_up()
+        log.info("telegram: حساب الشركة جاهز لمراسلة الطلاب")
+        await Sender(client, config, secrets, db_path, csv_path, to_students=True).run()
+    except Exception:
+        log.exception("telegram: توقف حساب الشركة")
+    finally:
+        await client.disconnect()
 
 
 async def _listen(config: dict, secrets: Secrets, db_path: Path, csv_path: Path) -> None:
@@ -198,7 +233,6 @@ async def _listen(config: dict, secrets: Secrets, db_path: Path, csv_path: Path)
             raise NotReady("انتهى دخول تيليجرام. أعد: python main.py --telegram-login")
         reader = Reader(client, config, secrets, db_path, csv_path)
         client.add_event_handler(reader.on_message, events.NewMessage(incoming=True))
-        client.add_event_handler(reader.talks.on_outgoing, events.NewMessage(outgoing=True))
         loop, stopped = asyncio.get_running_loop(), asyncio.Event()
 
         def stop() -> None:
@@ -208,13 +242,20 @@ async def _listen(config: dict, secrets: Secrets, db_path: Path, csv_path: Path)
                 pass
         when_dashboard_stops(stop)
         working = asyncio.create_task(_read_all(reader, client))
-        joining = asyncio.create_task(Joiner(client, config, db_path, csv_path, reader.read_recent).run())
-        sending = asyncio.create_task(Sender(client, config, secrets, db_path, csv_path).run())
+
+        async def joined(chat) -> None:
+            await asyncio.to_thread(tell_team, f"👥 اشتركت في جروب تيليجرام جديد: {chat.title}", secrets)
+            await reader.read_recent(chat)
+        joining = asyncio.create_task(Joiner(client, config, db_path, csv_path, joined).run())
+        sending = asyncio.create_task(Sender(client, config, secrets, db_path, csv_path, to_students=False).run())
+        company = asyncio.create_task(_run_company(config, secrets, db_path, csv_path))
         stopping = asyncio.create_task(stopped.wait())
         await asyncio.wait({working, stopping}, return_when=asyncio.FIRST_COMPLETED)
         stopping.cancel()
         joining.cancel()
         sending.cancel()
+        company.cancel()
+        await asyncio.gather(company, return_exceptions=True)  # يغلق جلسته
         if working.done():
             await working
         else:
@@ -253,8 +294,8 @@ def ask_phone() -> str:
     return phone
 
 
-async def _login(api_id: int, api_hash: str) -> str:
-    client = TelegramClient(str(SESSION), api_id, api_hash)
+async def _login(session: Path, api_id: int, api_hash: str) -> str:
+    client = TelegramClient(str(session), api_id, api_hash)
     # كلمة سر التحقق بخطوتين لا تظهر أثناء الكتابة ولا تُحفظ
     await client.start(phone=ask_phone,
                        code_callback=lambda: input("الكود الذي وصلك في تيليجرام: ").strip(),
@@ -265,7 +306,7 @@ async def _login(api_id: int, api_hash: str) -> str:
         await client.disconnect()
 
 
-def login(secrets: Secrets, env_path: Path = ROOT / ".env") -> int:
+def login(secrets: Secrets, env_path: Path = ROOT / ".env", company: bool = False) -> int:
     """يعمل في الطرفية فقط، والمستخدم هو من يكتب كل شيء."""
     api_id, api_hash = secrets.telegram_api_id, secrets.telegram_api_hash
     if not api_id or not api_hash:
@@ -280,9 +321,11 @@ def login(secrets: Secrets, env_path: Path = ROOT / ".env") -> int:
         set_key(env_path, "TELEGRAM_API_HASH", api_hash, quote_mode="never")
     SESSION.parent.mkdir(exist_ok=True)
     os.umask(0o077)  # ملف الجلسة يفتح الحساب، فلا يقرؤه غير صاحب الجهاز
+    if company:
+        print("ادخل برقم حساب الشركة، لا بحسابك الشخصي.")
     with only_one(LOCK):  # القارئ لا يفتح ملف الجلسة أثناء الدخول
         try:
-            name = asyncio.run(_login(int(api_id), api_hash))
+            name = asyncio.run(_login(COMPANY_SESSION if company else SESSION, int(api_id), api_hash))
         except RPCError as exc:
             print(f"رفض تيليجرام الدخول: {exc}. شغّل الأمر مرة أخرى.")
             return 2

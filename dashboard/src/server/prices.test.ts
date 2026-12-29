@@ -116,28 +116,28 @@ describe("prices", () => {
 });
 
 describe("the daily summary", () => {
-  const evening = Date.parse("2026-12-27T18:05:00Z"); // 21:05 in Riyadh
-  it("goes once a day, in the evening, with the requests that wait", async () => {
+  const report = Date.parse("2026-12-27T07:05:00Z"); // 9:05 in Cairo
+  it("goes once a day, at nine in the morning, with the requests that wait", async () => {
     fakePython(`cat > stdin; echo run >> runs; echo '{"sent":true,"cards":1}'`);
-    expect(isJobDue("summary", evening)).toBe(false);
+    expect(isJobDue("summary", report)).toBe(false);
     linkBot();
     writeSettings({ last_asks_on: "2026-12-27" });
-    expect(isJobDue("summary", evening - 3_600_000)).toBe(false);
-    await runDailyJobs(evening);
+    expect(isJobDue("summary", report - 3_600_000)).toBe(false);
+    await runDailyJobs(report);
     expect(JSON.parse(readFileSync(file("stdin"), "utf8"))).toMatchObject({ step: "daily", leads: ["x-1"] });
-    await runDailyJobs(evening + 3_600_000);
+    await runDailyJobs(report + 3_600_000);
     expect(readFileSync(file("runs"), "utf8")).toBe("run\n");
-    expect(isJobDue("summary", evening + 24 * 3_600_000)).toBe(true);
+    expect(isJobDue("summary", report + 24 * 3_600_000)).toBe(true);
   });
   it("is tried again after a failure, but not every minute", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     fakePython("exit 1");
     linkBot();
-    await runDailyJobs(evening);
-    expect(isJobDue("summary", evening + 60_000)).toBe(false);
-    expect(isJobDue("summary", evening + 15 * 60_000)).toBe(true);
+    await runDailyJobs(report);
+    expect(isJobDue("summary", report + 60_000)).toBe(false);
+    expect(isJobDue("summary", report + 15 * 60_000)).toBe(true);
     writeSettings({ handed_over_at: "2026-12-27" });
-    expect(isJobDue("summary", evening + 15 * 60_000)).toBe(false);
+    expect(isJobDue("summary", report + 15 * 60_000)).toBe(false);
   });
   it("brings the messages for the providers in the morning", async () => {
     fakePython(`cat > stdin; echo '{"sent":true,"cards":1}'`);

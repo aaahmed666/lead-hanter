@@ -96,12 +96,10 @@ def test_other_private_chats_and_old_messages_are_left_alone(bot, calls, talk): 
     assert len(calls) == before and bot.store.talk(5) is None
 
 
-def test_the_reader_passes_private_messages_to_the_follow_up_only(config, tmp_path):
-    heard = []
-
-    async def note(peer, message):
-        heard.append(peer)
+def test_the_personal_account_reads_no_private_message(config, tmp_path):
     reader = telegram_reader.Reader(None, config, SECRETS, tmp_path / "a", tmp_path / "b")
-    reader.talks = Obj(on_incoming=note)
-    asyncio.run(reader.on_message(Obj(is_group=False, is_private=True, chat_id=99, message=None)))
-    assert heard == [99]
+    asyncio.run(reader.on_message(Obj(is_group=False, is_private=True)))  # لا يلمس الرسالة، وإلا رمى خطأ
+
+
+def test_the_company_account_ignores_groups(talk):  # noqa: F811
+    asyncio.run(talk.talks.on_private(Obj(is_private=False)))

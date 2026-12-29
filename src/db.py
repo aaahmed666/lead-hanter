@@ -115,6 +115,14 @@ CREATE TABLE IF NOT EXISTS talk_messages (
     by   TEXT,
     text TEXT NOT NULL
 );
+-- ما أُنجز للتقرير اليومي (done)، وما ينتظر صاحب الشركة (need) حتى يُكتب met_at.
+CREATE TABLE IF NOT EXISTS work_log (
+    id     INTEGER PRIMARY KEY AUTOINCREMENT,
+    at     TEXT NOT NULL,
+    kind   TEXT NOT NULL,
+    text   TEXT NOT NULL,
+    met_at TEXT
+);
 CREATE INDEX IF NOT EXISTS idx_query_runs_query ON query_runs(query, id DESC);
 CREATE INDEX IF NOT EXISTS idx_leads_score ON leads(score DESC);
 CREATE INDEX IF NOT EXISTS idx_leads_status ON leads(status);
@@ -317,14 +325,25 @@ class LeadStore:
                 (target, url, task, text, by, utc_now(), status, target, text))
             return done.lastrowid if done.rowcount == 1 else None
 
-    def next_send(self, auto_before: str = "9") -> dict | None:
+    def next_send(self, auto_before: str = "9", to_students: bool = False) -> dict | None:
         """الأقدم، بعد حجزه حتى لا يُرسل مرتين إذا توقف القارئ في منتصفه."""
         with self.conn:
             row = self.conn.execute(
                 """UPDATE outbox SET status = 'sending'
-                   WHERE id = (SELECT MIN(id) FROM outbox WHERE status = 'queued' AND (by <> 'auto' OR at <= ?))
-                   RETURNING *""", (auto_before,)).fetchone()
+                   WHERE id = (SELECT MIN(id) FROM outbox WHERE status = 'queued' AND (by <> 'auto' OR at <= ?)
+                               AND (target NOT LIKE 'provider:%') = ?)
+                   RETURNING *""", (auto_before, to_students)).fetchone()
         return dict(row) if row else None
+
+    def log_work(self, kind: str, text: str) -> int:
+        with self.conn:
+            return self.conn.execute("INSERT INTO work_log (at, kind, text) VALUES (?, ?, ?)",
+                                     (utc_now(), kind, text)).lastrowid
+
+    def meet_need(self, need_id: int) -> bool:
+        with self.conn:
+            return self.conn.execute("UPDATE work_log SET met_at = ? WHERE id = ? AND kind = 'need' AND met_at IS NULL",
+                                     (utc_now(), need_id)).rowcount == 1
 
     def interrupted_sends(self, by_account: bool) -> list[dict]:
         """ما توقف في منتصفه: بحساب المستخدم، أو بالبوت ورابطه فارغ."""
@@ -335,11 +354,11 @@ class LeadStore:
         with self.conn:
             self.conn.execute("UPDATE outbox SET status = ? WHERE id = ?", (status, send_id))
 
-    def sent_since(self, since: datetime) -> tuple[int, bool]:
-        """ما خرج بحساب المستخدم، وهل أوقفه تيليجرام."""
+    def sent_since(self, since: datetime, to_students: bool = False) -> tuple[int, bool]:
+        """ما خرج من أحد الحسابين، وهل أوقفه تيليجرام."""
         rows = self.conn.execute("SELECT CASE WHEN target LIKE 'talk:%' AND status = 'sent' THEN 'reply' ELSE status END AS status "
-                                 "FROM outbox WHERE at >= ? AND url <> ''",
-                                 (since.astimezone(timezone.utc).isoformat(timespec="seconds"),)).fetchall()
+                                 "FROM outbox WHERE at >= ? AND url <> '' AND (target NOT LIKE 'provider:%') = ?",
+                                 (since.astimezone(timezone.utc).isoformat(timespec="seconds"), to_students)).fetchall()
         statuses = [row["status"] for row in rows]
         return statuses.count("sent"), "stopped" in statuses
 

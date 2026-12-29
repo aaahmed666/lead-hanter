@@ -29,6 +29,18 @@ def send_card(lead: Lead, secrets: Secrets, store: LeadStore) -> None:
         store.save_card(secrets.telegram_chat_id, message["message_id"], lead.id)
 
 
+def tell_team(text: str, secrets: Secrets) -> bool:
+    """خبر بما أُنجز. فشله لا يوقف العمل."""
+    if not secrets.telegram_bot_token or not secrets.telegram_chat_id:
+        return False
+    try:
+        send_text(text, secrets)
+        return True
+    except RequestFailed as exc:
+        log.warning("telegram: لم يصل الخبر إلى الجروب: %s", exc)
+        return False
+
+
 def report_captcha(minutes: int, secrets: Secrets) -> None:
     """يستدعي المستخدم إذا كان بعيدًا عن الجهاز. فشل الرسالة لا يوقف الانتظار."""
     if not secrets.telegram_bot_token or not secrets.telegram_chat_id:

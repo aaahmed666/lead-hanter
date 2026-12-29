@@ -7,7 +7,8 @@ import pytest
 from telethon.errors import PeerFloodError, UserPrivacyRestrictedError
 from telethon.tl.types import InputPeerChannel, InputPeerUser, User
 
-from src import notifier
+from src import bot as bot_module
+from src import notifier, telegram_setup
 from src.bot import Bot
 from src.cards import card_text, keyboard, shown_reply
 from src.config import Secrets
@@ -49,6 +50,9 @@ class FakeClient:
     async def get_input_entity(self, group):
         return PERSON if isinstance(group, int) else group
 
+    async def public_group(self, username):
+        return username
+
     async def get_messages(self, group, ids):
         async def sender():
             return self.writer
@@ -86,7 +90,8 @@ def lead():
 
 
 @pytest.fixture
-def bot(tmp_path, calls, lead):
+def bot(tmp_path, calls, lead, monkeypatch):
+    monkeypatch.setattr(bot_module, "company_ready", lambda: True)
     one = Bot(SECRETS, tmp_path / "leads.db", tmp_path / "leads.csv", tmp_path / "lessons.md")
     one.store.save_new([lead])
     notifier.send_digest([lead], SECRETS, one.store)
@@ -98,8 +103,8 @@ def bot(tmp_path, calls, lead):
 
 @pytest.fixture
 def send(bot, config, tmp_path):
-    def run(client, later=0):
-        sender = Sender(client, config, SECRETS, tmp_path / "leads.db", tmp_path / "leads.csv")
+    def run(client, later=0, to_students=True):
+        sender = Sender(client, config, SECRETS, tmp_path / "leads.db", tmp_path / "leads.csv", to_students)
         return asyncio.run(sender.send_next(datetime.now(timezone.utc) + timedelta(minutes=later)))
     return run
 
@@ -183,7 +188,8 @@ def test_the_offer_button_asks_for_the_price_and_invents_none(bot, calls, lead):
 def test_a_provider_is_asked_from_the_card_and_a_stopped_one_is_not(bot, calls, send):
     client = FakeClient()
     bot.handle(press("tellB:telegram-shop", "كم السعر؟"))
-    assert send(client) is True
+    assert send(client) is False  # حساب الشركة لا يسأل عن الأسعار
+    assert send(client, to_students=False) is True
     saved = bot.store.provider("telegram-shop")
     assert (saved["status"], saved["task"]) == ("asked", "B")
     bot.store.add_message("telegram-shop", "them", "وش المطلوب؟")
@@ -191,9 +197,38 @@ def test_a_provider_is_asked_from_the_card_and_a_stopped_one_is_not(bot, calls, 
     assert "tell:telegram-shop" in str(calls[-1][1]["reply_markup"]) and "شكرًا لردكم" in calls[-1][1]["text"]
     bot.handle(press("tell:telegram-shop", "15 شريحة"))
     bot.store.stop_provider("telegram-shop")
-    assert send(client) is False and len(client.sent) == 1
+    assert send(client, to_students=False) is False and len(client.sent) == 1
     bot.handle(press("tellB:x-shop", "كم السعر؟"))  # لا طريق رسمي على إكس
-    assert send(client) is False
+    assert send(client, to_students=False) is False
+
+
+def test_a_student_is_never_written_to_from_the_personal_account(bot, calls, lead, send, monkeypatch):
+    client = FakeClient()
+    bot.handle(press(f"send:{lead.id}"))
+    assert send(client, to_students=False) is False and not client.sent
+    assert send(client) is True
+    monkeypatch.setattr(bot_module, "company_ready", lambda: False)
+    bot.store.decide(lead.id, status="new")
+    bot.handle(press(f"send:{lead.id}", "نص آخر"))
+    assert "حساب الشركة" in said(calls) and send(client) is False
+
+
+def test_the_daily_price_question_goes_by_itself_from_the_personal_account(bot, send):
+    asks = [{"id": "telegram-shop", "task": "B"}, {"id": "x-shop", "task": "D"}]
+    for _ in range(2):
+        telegram_setup.run({"step": "asks", "asks": asks}, SECRETS, store=bot.store)
+    client = FakeClient()
+    assert send(client) is False and send(client, to_students=False) is True
+    assert send(client, to_students=False) is False and len(client.sent) == 1 and "نسخة" not in client.sent[0][1]
+    assert [bot.store.provider(one)["status"] for one in ("telegram-shop", "x-shop")] == ["asked", "new"]
+
+
+def test_a_note_reaches_the_group_and_a_need_stays_until_it_is_met(bot, calls):
+    note = telegram_setup.run({"step": "note", "kind": "need", "text": "راجع البوست"}, SECRETS, store=bot.store)
+    assert note["sent"] and "محتاج منك: راجع البوست" in calls[-1][1]["text"]
+    met = {"step": "met", "id": note["id"]}
+    assert [telegram_setup.run(met, SECRETS, store=bot.store)["met"] for _ in range(2)] == [True, False]
+    assert telegram_setup.run({"step": "note", "kind": "x", "text": "a"}, SECRETS, store=bot.store) == {"error": "invalid_note"}
 
 
 def private(user, **more):

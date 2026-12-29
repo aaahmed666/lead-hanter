@@ -5,14 +5,17 @@ from pathlib import Path
 
 from dotenv import set_key
 
+from .cards import can_send
 from .config import ROOT, Secrets
 from .db import LeadStore
 from .http import RequestFailed, request_json
-from .notifier import send_digest
-from .provider_talk import TASKS, record, show
+from .notifier import send_digest, tell_team
+from .provider_talk import PROVIDER, TASKS, ask_message, record, show
 
 ENV_PATH = ROOT / ".env"
 MAX_TEXT = 3900
+DAILY = "تلقائي"
+NOTES = {"done": "✅", "need": "✋ محتاج منك:"}
 TOKEN_RE = re.compile(r"\d{6,12}:[\w-]{30,50}")
 WELCOME = "تم الربط. ستصلك هنا الطلبات القوية فور أن تجدها الأداة."
 TEST = "رسالة تجربة: التنبيهات تعمل."
@@ -79,7 +82,7 @@ def send_daily(data: dict, secrets: Secrets, store: LeadStore) -> dict:
 
 
 def send_asks(data: dict, secrets: Secrets, store: LeadStore) -> dict:
-    """رسائل جاهزة إلى الجروب، ليرسلها المستخدم بنفسه إلى المعلنين. من له رسالة لم يُضغط زرها تُحدَّث مكانها."""
+    """سؤال السعر لمعلني اليوم. معلن تيليجرام يصله من الحساب الشخصي وحده، وغيره رسالة جاهزة في الجروب."""
     if not secrets.telegram_bot_token or not secrets.telegram_chat_id:
         raise SetupError("telegram_not_ready")
     sent = 0
@@ -87,7 +90,18 @@ def send_asks(data: dict, secrets: Secrets, store: LeadStore) -> dict:
         provider = store.provider(str(ask.get("id")))
         if provider and provider["status"] == "new" and ask.get("task") in tuple(TASKS):
             sent += _show(provider["id"], secrets, store, task=ask["task"])
+            if can_send(provider["platform"], provider["url"]):
+                store.queue_send(f"{PROVIDER}{provider['id']}", ask_message(ask["task"]), DAILY, provider["url"], ask["task"])
     return {"sent": True, "cards": sent}
+
+
+def add_note(data: dict, secrets: Secrets, store: LeadStore) -> dict:
+    """خبر بعمل تم (done)، أو طلب ينتظر المستخدم (need). يصل إلى الجروب ويدخل في تقرير الصبح."""
+    kind, text = data.get("kind"), str(data.get("text") or "").strip()[:MAX_TEXT]
+    if kind not in NOTES or not text:
+        raise SetupError("invalid_note")
+    note_id = store.log_work(kind, text)
+    return {"sent": tell_team(f"{NOTES[kind]} {text}", secrets), "id": note_id}
 
 
 def _show(provider_id: str, secrets: Secrets, store: LeadStore, **options) -> bool:
@@ -129,6 +143,10 @@ def run(data: dict, secrets: Secrets, path: Path = ENV_PATH, store: LeadStore | 
             return send_asks(data, secrets, store)
         if step == "talk" and store:
             return send_talk(data, secrets, store)
+        if step == "note" and store:
+            return add_note(data, secrets, store)
+        if step == "met" and store:
+            return {"met": store.meet_need(int(data.get("id") or 0))}
         if step == "owner":
             return tell_owner(data, secrets)
         return send_test(secrets)

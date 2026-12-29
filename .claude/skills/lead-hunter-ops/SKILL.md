@@ -20,20 +20,22 @@ description: Running, changing, testing or pushing the lead-hunter tool and its 
 ## Telegram bot
 - Every platform has its own icon in the card title (`LOOKS` in `src/cards.py`); provider cards have 💰. A new platform needs its line there.
 - `src/bot.py` (`main.py --bot`, kept running by the dashboard) takes the buttons under each request, notes written as a reply to a card, and messages students send to the bot. It alerts the group and never answers by itself: a person presses the send button.
-- Send button (user, 29 Dec 2026): «📨 ابعت» sends exactly the text shown in the card, once, to one person. For a Telegram group request or advertiser, `src/outbox.py` in the reader sends it from the account signed in on this machine (the owner's personal one); who wrote to the bot is answered by the bot. X opens its reply box with the text ready; other platforms are copy only. Limits: `telegram_sender` in `config.yaml`; do not raise them. The first message to anyone always needs a press.
+- Send button (user, 29 Dec 2026): «📨 ابعت» sends exactly the text shown in the card, once, to one person. `src/outbox.py` in the reader sends to Telegram people. Two accounts, never mixed: **advertisers are asked from the owner's personal account, students are written to from the company account only** (`data/telegram-company.session`, which a person signs in with `main.py --telegram-login --company`; until then the button refuses). Who wrote to the bot is answered by the bot. X opens its reply box with the text ready; other platforms are copy only. Limits: `telegram_sender` in `config.yaml`; do not raise them. The first message to a student always needs a press; the only message that goes by itself to someone new is the fixed price question.
 - Follow-up (user, 29 Dec 2026): when a student we wrote to with the button answers in private, `src/talks.py` answers from three ready texts in `replyDrafts.json` (services, questions about the need, details received), each once. Price, any other question, files, phone numbers or "who are you" wait for the team, and the group gets the conversation. A message written by hand stops the automatic answers; «⏹ وقف المتابعة» ends it. Words are under `followup` in `config.yaml`; what matches nothing must wait, never guess.
 - Answering a card with «رد: text» or «عرض: 200 ريال خلال 3 أيام» changes the suggested text without sending. No price is ever invented.
 - Telegram allows one listener per bot: never run a second `--bot` or call `getUpdates` while the dashboard runs.
-- Daily summary at 21:00 Saudi time, or from the button on the search page.
-- Provider cards at 10:00 Saudi time, or from the button on the search page: a ready price question per advertiser, to the team's group only. After sending it by hand, press «بعتله»; paste the answer as a reply to the card. The card then shows the whole conversation (`src/provider_talk.py`): the ad, its link, what we wrote and what they answered. A reply that starts with «رديت:» is recorded as ours.
+- Morning report at 9:00 Egypt time to the team's Telegram group, or from the button on the search page: what was done, what is needed from the owner, who we wait for, what needs following up.
+- Tell the group about everything done by hand or in Chrome: `echo '{"step":"note","kind":"done","text":"..."}' | .venv/bin/python main.py --telegram`. For something only the owner can do, `"kind":"need"`; it stays in each report until `{"step":"met","id":<id>}`.
+- Price questions at 10:00 Saudi time (user, 29 Dec 2026: every day by itself): Telegram advertisers are asked from the personal account; the others get a ready message in the team's group. After sending it by hand, press «بعتله»; paste the answer as a reply to the card. The card then shows the whole conversation (`src/provider_talk.py`): the ad, its link, what we wrote and what they answered. A reply that starts with «رديت:» is recorded as ours.
 - The question asks as any customer does, without the company's name, and goes only from the user's personal accounts, never a company one (user, 28 Dec 2026). Check the active account before every send. Its text is in `dashboard/src/lib/askTexts.json`, read by both sides.
 
 ## Staying on
 - `autostart-mac.command` installs a login item that runs `run/keep-alive.mjs`: it checks the pages and the link every minute, starts again what stopped or froze (a freeze takes about three minutes), and sends the owner the new links. `autostart-mac.command off` removes it. Log: `logs/keep-alive.log`.
+- A new phone link can take a quarter of an hour to open (Cloudflare publishes the name late since December 2026), and asking for many links gets refused (429): do not restart the link to "fix" it.
 - With it on, do not start the dashboard by hand. To load new code: build, then `launchctl kickstart -k gui/$(id -u)/com.lead-hunter.keep-alive`.
 
 ## Prices
-- `/prices`: advertisers found by the search, a ready message, and the price per task. «من راسلناهم» lists who was written to, when, and what they answered. The person sends. Never automate it: WhatsApp needs consent first, and Telegram limits accounts that write to strangers.
+- `/prices`: advertisers found by the search, a ready message, and the price per task. «من راسلناهم» lists who was written to, when, and what they answered. WhatsApp needs consent first, so it is never automated.
 
 ## Two machines
 - One machine works at a time. The search page moves the work with a file (`src/handoff.py`, `dashboard/src/server/handoff.ts`); keys, team links and the Telegram session never go in it.
@@ -46,4 +48,4 @@ description: Running, changing, testing or pushing the lead-hunter tool and its 
 The GitHub repo is public. Push only when the user asks. First search the diff for phone numbers, emails, tokens and student data; those stay in `.env` and `data/`, which git ignores.
 
 ## The tool never
-Sends a message without a press on the button, comments, writes in a group, signs in to a platform, solves a CAPTCHA, joins groups, or collects phones, emails or accounts.
+Sends a message to a new student without a press on the button, comments, writes in a group, signs in to a platform, solves a CAPTCHA, joins groups, or collects phones, emails or accounts.

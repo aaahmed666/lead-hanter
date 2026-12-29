@@ -40,7 +40,7 @@ async def author_of(client, url: str):
     if not match:
         raise CannotSend("الرابط مش رسالة في جروب")
     try:
-        group = await client.get_input_entity(PeerChannel(int(match[1])) if match[1] else match[2])
+        group = await client.get_input_entity(PeerChannel(int(match[1]))) if match[1] else await client.public_group(match[2])
         message = await client.get_messages(group, ids=int(match[3]))
     except (ValueError, PermissionError) as exc:  # جروب لم ينضم إليه الحساب
         raise CannotSend("الحساب مش عضو في الجروب ده") from exc
@@ -53,7 +53,10 @@ async def author_of(client, url: str):
 
 
 class Sender:
-    def __init__(self, client, config: dict, secrets: Secrets, db_path: Path, csv_path: Path):
+    """to_students: حساب الشركة، للطلاب وحدهم. غيره: الحساب الشخصي، للمعلنين وحدهم."""
+
+    def __init__(self, client, config: dict, secrets: Secrets, db_path: Path, csv_path: Path, to_students: bool):
+        self.to_students = to_students
         self.client, self.settings, self.secrets = client, config["telegram_sender"], secrets
         self.paths = (db_path, csv_path)
 
@@ -79,7 +82,7 @@ class Sender:
         elif not (found := store.get(row["target"])) or found[1]["status"] not in ("new", "reviewed"):
             return "حد من الفريق قرر فيه قبل ما تطلع"
         midnight = now.astimezone(SAUDI).replace(hour=0, minute=0, second=0, microsecond=0)
-        sent, stopped = store.sent_since(midnight)
+        sent, stopped = store.sent_since(midnight, self.to_students)
         if stopped:
             return "تيليجرام أوقف الإرسال النهارده. جرّب بكرة"
         if not row["target"].startswith(TALK) and sent >= self.settings["per_day"]:
@@ -89,7 +92,7 @@ class Sender:
     async def send_next(self, now: datetime) -> bool:
         """True إذا خرجت رسالة، فينتظر قبل التالية."""
         row = self._store(lambda store: store.next_send(
-            (now - timedelta(seconds=AUTO_WAIT)).isoformat(timespec="seconds")))
+            (now - timedelta(seconds=AUTO_WAIT)).isoformat(timespec="seconds"), self.to_students))
         if not row:
             return False
         if reason := self._store(lambda store: self.refusal(store, row, now)):
@@ -126,6 +129,8 @@ class Sender:
     async def run(self) -> None:
         """يعمل ما دام القارئ يعمل. خطؤه لا يوقف القراءة."""
         for row in self._store(lambda store: store.interrupted_sends(by_account=True)):
+            if row["target"].startswith(PROVIDER) is self.to_students:
+                continue
             await self._failed(row, UNSURE)
         while True:
             pause = CHECK_SECONDS
