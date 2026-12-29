@@ -1,6 +1,6 @@
 """المحادثة مع كل معلن في جروب الفريق: إعلانه ورابطه، وما كتبناه له، وما رد به.
 
-تُعرض للفريق فقط. لا يصل شيء من هنا إلى المعلن.
+تُعرض للفريق فقط. معلن تيليجرام تصله الرسالة من outbox.py بعد ضغطة على الزر.
 """
 import json
 import logging
@@ -8,7 +8,7 @@ import re
 from functools import lru_cache
 from html import escape
 
-from .cards import platform_name, saudi_time
+from .cards import can_send, platform_name, saudi_time
 from .config import ROOT, Secrets
 from .db import LeadStore
 from .http import RequestFailed
@@ -43,6 +43,13 @@ def ask_message(task: str) -> str:
     return _texts()["ask"].replace("{task}", _texts()["tasks"][task])
 
 
+def suggestion(provider: dict, messages: list[dict]) -> str:
+    """بعد رده فقط: سؤال عن السعر الناقص، أو شكر."""
+    if not messages or messages[-1]["side"] != THEM or provider["status"] not in ("asked", "quoted"):
+        return ""
+    return _texts()["thanks" if provider["status"] == "quoted" else "followup"]
+
+
 def _line(message: dict) -> str:
     by = message["by"] if message["by"] and message["by"] != OWNER else ""
     who = f"إحنا ({escape(by)})" if by else "إحنا" if message["side"] == US else "المعلن"
@@ -62,15 +69,18 @@ def conversation(messages: list[dict]) -> str:
     return "\n".join(reversed(lines))
 
 
-def card(provider: dict, messages: list[dict], task: str = "") -> tuple[str, dict]:
+def card(provider: dict, messages: list[dict], task: str = "", reply: str = "") -> tuple[str, dict]:
     """نص HTML وأزراره. قبل الإرسال: رسالة جاهزة وزر «بعتله». بعده: المحادثة."""
     parts = [f"💰💰💰 <b>معلن على {platform_name(provider['platform'])}</b> 💰💰💰\n<blockquote>{escape(provider['text'][:MAX_AD])}"
              f"</blockquote>\n{escape(provider['url'])}"]
     rows = [[{"text": "افتح الإعلان", "url": provider["url"]}]]
+    sendable = can_send(provider["platform"], provider["url"])
     if messages:
         parts.append(f"💬 المحادثة، بتوقيت السعودية\n{conversation(messages)}")
     if provider["status"] == "new" and task:
-        parts.append(f"المس الرسالة لنسخها، وابعتها له من <b>حسابك الشخصي</b>، مش حساب الشركة:\n<code>{escape(ask_message(task))}</code>")
+        parts.append(f"المس الرسالة لنسخها، وابعتها له من <b>حسابك الشخصي</b>، مش حساب الشركة:\n<code>{escape(reply or ask_message(task))}</code>")
+        if sendable:
+            rows.append([{"text": "📨 ابعت من حساب أحمد الشخصي", "callback_data": f"tell{task}:{provider['id']}"}])
         rows.append([{"text": "✅ بعتله", "callback_data": f"ask{task}:{provider['id']}"},
                      {"text": "✖️ مش مناسب", "callback_data": f"unfit:{provider['id']}"}])
     elif provider["status"] == "closed" and provider["asked_at"]:
@@ -83,16 +93,21 @@ def card(provider: dict, messages: list[dict], task: str = "") -> tuple[str, dic
     elif state := STATES[provider["status"]]:
         parts.append(f"<b>{state}</b>")
     if provider["status"] in ("asked", "quoted"):
+        if reply := reply or suggestion(provider, messages):
+            parts.append(f"رد مقترح، ولتغييره رد على الكارت بـ «رد: النص»:\n<code>{escape(reply)}</code>")
+            if sendable:
+                rows.append([{"text": "📨 ابعت من حساب أحمد الشخصي", "callback_data": f"tell:{provider['id']}"}])
         rows.append([{"text": "⏹ وقف المحادثة", "callback_data": f"{STOP}:{provider['id']}"}])
     return "\n\n".join(parts), {"inline_keyboard": rows}
 
 
-def show(provider_id: str, secrets: Secrets, store: LeadStore, task: str = "", fresh: bool = False) -> bool:
+def show(provider_id: str, secrets: Secrets, store: LeadStore, task: str = "", fresh: bool = False,
+         reply: str = "") -> bool:
     """يحدّث رسالة المعلن في الجروب. fresh، أو من ليس له رسالة: رسالة جديدة في آخر الجروب. يرمي RequestFailed."""
     provider = store.provider(provider_id)
     if not provider:
         return False
-    text, buttons = card(provider, store.messages(provider_id), task)
+    text, buttons = card(provider, store.messages(provider_id), task, reply)
     lead_id = f"{PROVIDER}{provider_id}"
     old = store.cards_of(lead_id)
     for chat_id, message_id in old:

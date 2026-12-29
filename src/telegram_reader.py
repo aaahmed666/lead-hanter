@@ -1,4 +1,7 @@
-"""قراءة الجروبات الجامعية التي انضم إليها المستخدم بحسابه، عبر API تيليجرام الرسمي. لا يكتب شيئًا."""
+"""قراءة الجروبات الجامعية التي انضم إليها المستخدم بحسابه، عبر API تيليجرام الرسمي.
+
+لا يكتب في جروب أبدًا. الرسالة الأولى تخرج من outbox.py بعد ضغطة من الفريق، ومن رد عليها يتابعه talks.py.
+"""
 import asyncio
 import getpass
 import logging
@@ -12,6 +15,8 @@ from telethon import TelegramClient, events
 from telethon.errors import RPCError
 from telethon.tl.functions.channels import JoinChannelRequest
 from telethon.tl.functions.contacts import SearchRequest
+from telethon.tl.functions.messages import SendMessageRequest
+from telethon.tl.types import InputPeerUser, InputPeerUserFromMessage, UpdateMessageID
 
 from .classify import university_of
 from .config import ROOT, Secrets
@@ -20,9 +25,11 @@ from .groups import Joiner
 from .matching import contains_any
 from .models import Lead
 from .notifier import send_digest
+from .outbox import Sender
 from .providers import offers_in
 from .scoring import evaluate, is_club, is_excluded, is_relevant
 from .single import only_one, when_dashboard_stops
+from .talks import Talks
 
 log = logging.getLogger(__name__)
 SESSION = ROOT / "data" / "telegram"  # يضيف Telethon اللاحقة .session
@@ -35,7 +42,10 @@ class NotReady(Exception):
 
 
 class ReadOnlyClient(TelegramClient):
-    """يرفض أي طلب غير القراءة قبل أن يغادر الجهاز: لا إرسال ولا تعديل. الانضمام من join_group وحدها."""
+    """يرفض أي طلب غير القراءة قبل أن يغادر الجهاز: لا إرسال ولا تعديل.
+
+    الانضمام من join_group وحدها، والرسالة الخاصة من send_private وحدها.
+    """
 
     async def __call__(self, request, *args, **kwargs):
         for one in request if isinstance(request, (list, tuple)) else [request]:
@@ -49,9 +59,17 @@ class ReadOnlyClient(TelegramClient):
     async def join_group(self, group) -> None:
         await super().__call__(JoinChannelRequest(await self.get_input_entity(group)))
 
+    async def send_private(self, person, text: str) -> int:
+        """يعيد رقم الرسالة: ما قبلها في المحادثة قديم ولا يُقرأ."""
+        if not isinstance(person, (InputPeerUser, InputPeerUserFromMessage)):
+            raise PermissionError("لا كتابة في الجروبات")
+        result = await super().__call__(SendMessageRequest(person, text, no_webpage=True))
+        ids = [one.id for one in getattr(result, "updates", []) if isinstance(one, UpdateMessageID)]
+        return ids[0] if ids else getattr(result, "id", 0)
+
 
 def is_student_group(chat, settings: dict) -> bool:
-    """بالاسم، فيدخل كل جروب جامعي ينضم إليه المستخدم لاحقًا. المحادثات الخاصة لا تُقرأ أبدًا."""
+    """بالاسم، فيدخل كل جروب جامعي ينضم إليه المستخدم لاحقًا. المحادثات الخاصة ليست منها."""
     title = getattr(chat, "title", None)
     is_group = bool(title) and not getattr(chat, "broadcast", False)
     return is_group and contains_any(title, settings["group_words"])
@@ -115,6 +133,7 @@ class Reader:
         self.client, self.config = client, config
         self._save_args = (config, secrets, db_path, csv_path)
         self._saving = asyncio.Lock()
+        self.talks = Talks(client, config, secrets, db_path, csv_path)
 
     async def handle(self, chat, message) -> bool:
         lead = to_lead(chat, message, self.config)
@@ -129,6 +148,8 @@ class Reader:
     async def on_message(self, event) -> None:
         try:
             if not event.is_group:
+                if event.is_private:
+                    await self.talks.on_incoming(event.chat_id, event.message)
                 return
             chat = await event.get_chat()
             if is_student_group(chat, self.config["telegram_reader"]) and await self.handle(chat, event.message):
@@ -164,6 +185,7 @@ def _credentials(secrets: Secrets) -> tuple[int, str]:
 
 
 async def _read_all(reader: Reader, client) -> None:
+    await reader.talks.catch_up()
     await reader.catch_up()
     await client.run_until_disconnected()
 
@@ -176,6 +198,7 @@ async def _listen(config: dict, secrets: Secrets, db_path: Path, csv_path: Path)
             raise NotReady("انتهى دخول تيليجرام. أعد: python main.py --telegram-login")
         reader = Reader(client, config, secrets, db_path, csv_path)
         client.add_event_handler(reader.on_message, events.NewMessage(incoming=True))
+        client.add_event_handler(reader.talks.on_outgoing, events.NewMessage(outgoing=True))
         loop, stopped = asyncio.get_running_loop(), asyncio.Event()
 
         def stop() -> None:
@@ -186,10 +209,12 @@ async def _listen(config: dict, secrets: Secrets, db_path: Path, csv_path: Path)
         when_dashboard_stops(stop)
         working = asyncio.create_task(_read_all(reader, client))
         joining = asyncio.create_task(Joiner(client, config, db_path, csv_path, reader.read_recent).run())
+        sending = asyncio.create_task(Sender(client, config, secrets, db_path, csv_path).run())
         stopping = asyncio.create_task(stopped.wait())
         await asyncio.wait({working, stopping}, return_when=asyncio.FIRST_COMPLETED)
         stopping.cancel()
         joining.cancel()
+        sending.cancel()
         if working.done():
             await working
         else:

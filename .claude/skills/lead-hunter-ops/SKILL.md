@@ -12,14 +12,17 @@ description: Running, changing, testing or pushing the lead-hunter tool and its 
 - Before a build or a phrase test, set the timer off and wait for the running `main.py` by its process id. `pgrep -f "main.py"` inside a waiting loop finds the loop itself and never ends.
 
 ## Telegram group reader
-- `src/telegram_reader.py` reads every joined group whose title matches `telegram_reader.group_words` in `config.yaml`, and alerts at once. It never reads private chats and its client refuses any request that is not a read, except joining a public group. Keep it that way.
+- `src/telegram_reader.py` reads every joined group whose title matches `telegram_reader.group_words` in `config.yaml`, and alerts at once. It reads no private chat except with the people we wrote to by the send button, and its client refuses any request that is not a read, except joining a public group and `send_private` (one person, after a press on the send button). Keep it that way.
 - `src/groups.py`, in the same process, joins five public student groups a day by itself. See the `student-groups` skill.
 - The user signs in alone, in a terminal: `.venv/bin/python main.py --telegram-login`. Never ask for or type the code, `api_hash` or password.
 - The dashboard server starts it, restarts it after a minute, and shows its state on the search page. `data/telegram.session` opens the user's account: never read, copy or push it.
 
 ## Telegram bot
 - Every platform has its own icon in the card title (`LOOKS` in `src/cards.py`); provider cards have 💰. A new platform needs its line there.
-- `src/bot.py` (`main.py --bot`, kept running by the dashboard) takes the buttons under each request, notes written as a reply to a card, and messages students send to the bot. It alerts the group and never answers the student: the user wants to answer by hand.
+- `src/bot.py` (`main.py --bot`, kept running by the dashboard) takes the buttons under each request, notes written as a reply to a card, and messages students send to the bot. It alerts the group and never answers by itself: a person presses the send button.
+- Send button (user, 29 Dec 2026): «📨 ابعت» sends exactly the text shown in the card, once, to one person. For a Telegram group request or advertiser, `src/outbox.py` in the reader sends it from the account signed in on this machine (the owner's personal one); who wrote to the bot is answered by the bot. X opens its reply box with the text ready; other platforms are copy only. Limits: `telegram_sender` in `config.yaml`; do not raise them. The first message to anyone always needs a press.
+- Follow-up (user, 29 Dec 2026): when a student we wrote to with the button answers in private, `src/talks.py` answers from three ready texts in `replyDrafts.json` (services, questions about the need, details received), each once. Price, any other question, files, phone numbers or "who are you" wait for the team, and the group gets the conversation. A message written by hand stops the automatic answers; «⏹ وقف المتابعة» ends it. Words are under `followup` in `config.yaml`; what matches nothing must wait, never guess.
+- Answering a card with «رد: text» or «عرض: 200 ريال خلال 3 أيام» changes the suggested text without sending. No price is ever invented.
 - Telegram allows one listener per bot: never run a second `--bot` or call `getUpdates` while the dashboard runs.
 - Daily summary at 21:00 Saudi time, or from the button on the search page.
 - Provider cards at 10:00 Saudi time, or from the button on the search page: a ready price question per advertiser, to the team's group only. After sending it by hand, press «بعتله»; paste the answer as a reply to the card. The card then shows the whole conversation (`src/provider_talk.py`): the ad, its link, what we wrote and what they answered. A reply that starts with «رديت:» is recorded as ours.
@@ -43,4 +46,4 @@ description: Running, changing, testing or pushing the lead-hunter tool and its 
 The GitHub repo is public. Push only when the user asks. First search the diff for phone numbers, emails, tokens and student data; those stay in `.env` and `data/`, which git ignores.
 
 ## The tool never
-Sends messages or comments, signs in to a platform, solves a CAPTCHA, joins groups, or collects phones, emails or accounts.
+Sends a message without a press on the button, comments, writes in a group, signs in to a platform, solves a CAPTCHA, joins groups, or collects phones, emails or accounts.

@@ -88,6 +88,33 @@ CREATE TABLE IF NOT EXISTS groups (
     at       TEXT NOT NULL,
     note     TEXT
 );
+-- رسالة ضغط أحد الفريق زر إرسالها. target: طلب، أو معلن، أو محادثة كتب صاحبها لنا.
+-- status: queued ثم sending ثم sent أو failed، و stopped إذا أوقف تيليجرام الإرسال.
+CREATE TABLE IF NOT EXISTS outbox (
+    id     INTEGER PRIMARY KEY AUTOINCREMENT,
+    target TEXT NOT NULL,
+    url    TEXT NOT NULL,
+    task   TEXT,
+    text   TEXT NOT NULL,
+    by     TEXT NOT NULL,
+    at     TEXT NOT NULL,
+    status TEXT NOT NULL
+);
+-- من راسلناه بزر الإرسال ثم رد علينا. peer رقمه في تيليجرام، بلا اسم ولا رقم جوال. status في talks.py.
+CREATE TABLE IF NOT EXISTS talks (
+    peer    INTEGER PRIMARY KEY,
+    lead_id TEXT NOT NULL,
+    status  TEXT NOT NULL DEFAULT 'open',
+    last_id INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS talk_messages (
+    id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    peer INTEGER NOT NULL,
+    at   TEXT NOT NULL,
+    side TEXT NOT NULL,
+    by   TEXT,
+    text TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_query_runs_query ON query_runs(query, id DESC);
 CREATE INDEX IF NOT EXISTS idx_leads_score ON leads(score DESC);
 CREATE INDEX IF NOT EXISTS idx_leads_status ON leads(status);
@@ -278,6 +305,93 @@ class LeadStore:
 
     def has_card(self, lead_id: str) -> bool:
         return self.conn.execute("SELECT 1 FROM cards WHERE lead_id = ?", (lead_id,)).fetchone() is not None
+
+    def queue_send(self, target: str, text: str, by: str, url: str = "", task: str | None = None,
+                   status: str = "queued") -> int | None:
+        """None إذا كانت له رسالة في الطريق، أو وصله النص نفسه: ضغطتان لا ترسلان مرتين."""
+        with self.conn:
+            done = self.conn.execute(
+                """INSERT INTO outbox (target, url, task, text, by, at, status) SELECT ?, ?, ?, ?, ?, ?, ?
+                   WHERE NOT EXISTS (SELECT 1 FROM outbox WHERE target = ?
+                                     AND (status IN ('queued', 'sending') OR (status = 'sent' AND text = ?)))""",
+                (target, url, task, text, by, utc_now(), status, target, text))
+            return done.lastrowid if done.rowcount == 1 else None
+
+    def next_send(self, auto_before: str = "9") -> dict | None:
+        """الأقدم، بعد حجزه حتى لا يُرسل مرتين إذا توقف القارئ في منتصفه."""
+        with self.conn:
+            row = self.conn.execute(
+                """UPDATE outbox SET status = 'sending'
+                   WHERE id = (SELECT MIN(id) FROM outbox WHERE status = 'queued' AND (by <> 'auto' OR at <= ?))
+                   RETURNING *""", (auto_before,)).fetchone()
+        return dict(row) if row else None
+
+    def interrupted_sends(self, by_account: bool) -> list[dict]:
+        """ما توقف في منتصفه: بحساب المستخدم، أو بالبوت ورابطه فارغ."""
+        return [dict(row) for row in self.conn.execute(
+            "SELECT * FROM outbox WHERE status = 'sending' AND (url <> '') = ?", (by_account,))]
+
+    def end_send(self, send_id: int, status: str) -> None:
+        with self.conn:
+            self.conn.execute("UPDATE outbox SET status = ? WHERE id = ?", (status, send_id))
+
+    def sent_since(self, since: datetime) -> tuple[int, bool]:
+        """ما خرج بحساب المستخدم، وهل أوقفه تيليجرام."""
+        rows = self.conn.execute("SELECT CASE WHEN target LIKE 'talk:%' AND status = 'sent' THEN 'reply' ELSE status END AS status "
+                                 "FROM outbox WHERE at >= ? AND url <> ''",
+                                 (since.astimezone(timezone.utc).isoformat(timespec="seconds"),)).fetchall()
+        statuses = [row["status"] for row in rows]
+        return statuses.count("sent"), "stopped" in statuses
+
+    def has_queued(self, target: str) -> bool:
+        return self.conn.execute("SELECT 1 FROM outbox WHERE target = ? AND status IN ('queued', 'sending')",
+                                 (target,)).fetchone() is not None
+
+    def open_talk(self, peer: int, lead_id: str, text: str, by: str, sent_id: int) -> None:
+        """شخص واحد له محادثة واحدة، ولو كتب أكثر من طلب. من أوقفناه يبقى موقوفًا."""
+        with self.conn:
+            self.conn.execute("""INSERT INTO talks (peer, lead_id, last_id) VALUES (?, ?, ?)
+                                 ON CONFLICT (peer) DO UPDATE SET lead_id = excluded.lead_id""",
+                              (peer, lead_id, sent_id))
+        self.say(peer, text, by)
+
+    def talk(self, peer: int) -> dict | None:
+        row = self.conn.execute("SELECT * FROM talks WHERE peer = ?", (peer,)).fetchone()
+        return dict(row) if row else None
+
+    def active_talks(self) -> list[dict]:
+        return [dict(row) for row in self.conn.execute("SELECT * FROM talks WHERE status <> 'stopped'")]
+
+    def set_talk(self, peer: int, status: str) -> None:
+        with self.conn:
+            self.conn.execute("UPDATE talks SET status = ? WHERE peer = ?", (status, peer))
+
+    def _insert_talk_message(self, peer: int, side: str, by: str | None, text: str) -> None:
+        self.conn.execute("INSERT INTO talk_messages (peer, at, side, by, text) VALUES (?, ?, ?, ?, ?)",
+                          (peer, utc_now(), side, by, text))
+
+    def say(self, peer: int, text: str, by: str) -> None:
+        with self.conn:
+            self._insert_talk_message(peer, "us", by, text)
+
+    def hear(self, peer: int, message_id: int, text: str) -> bool:
+        """False إذا سُجلت من قبل."""
+        with self.conn:
+            is_new = self.conn.execute("UPDATE talks SET last_id = ? WHERE peer = ? AND last_id < ?",
+                                       (message_id, peer, message_id)).rowcount == 1
+            if is_new:
+                self._insert_talk_message(peer, "them", None, text)
+            return is_new
+
+    def has_sent(self, peer: int, text: str) -> bool:
+        """هل خرج هذا النص من زر أو من رد تلقائي، أو هو في الطريق."""
+        return self.conn.execute("""SELECT 1 FROM outbox WHERE text = ? AND status IN ('sending', 'sent')
+                                    AND (target = ? OR target = (SELECT lead_id FROM talks WHERE peer = ?))""",
+                                 (text, f"talk:{peer}", peer)).fetchone() is not None
+
+    def talk_messages(self, peer: int) -> list[dict]:
+        return [dict(row) for row in self.conn.execute(
+            "SELECT at, side, by, text FROM talk_messages WHERE peer = ? ORDER BY id", (peer,))]
 
     def save_providers(self, ads: list[tuple[str, Lead]]) -> int:
         """المعلن مرة واحدة مهما كرر إعلانه."""

@@ -19,6 +19,8 @@ const LINK_FAILS = 12;
 /** The first start installs and builds. A new address takes a while to open. */
 const START_MS = 10 * 60_000;
 const LINK_START_MS = 2 * 60_000;
+/** Each start asks Cloudflare for a new address, and asking too often gets refused. */
+const LINK_MAX_WAIT_MS = 30 * 60_000;
 const SEARCH_STALE_MS = 3 * 3_600_000;
 const ONLINE = "https://www.cloudflare.com/cdn-cgi/trace";
 const SHARE = path.join(ROOT, "data", "share.json");
@@ -74,14 +76,17 @@ function tellOwner(text) {
 }
 
 /** One program that is started, checked, and started again after some checks without an answer. */
-function service(name, script, check, startMs, maxFails) {
+function service(name, script, check, startMs, maxFails, maxWaitMs = 0) {
   let child = null;
   let startedAt = 0;
   let fails = 0;
   let wasDown = false;
   /** Answered since it was started, so it needs no more time to start. */
   let hasAnswered = false;
+  /** Starts in a row that never answered. Each one doubles the wait before the next. */
+  let badStarts = 0;
   const start = () => {
+    badStarts = startedAt && !hasAnswered ? badStarts + 1 : 0;
     startedAt = Date.now();
     hasAnswered = false;
     log(`starting ${name}`);
@@ -108,6 +113,8 @@ function service(name, script, check, startMs, maxFails) {
         return true;
       }
       if (child && !hasAnswered && Date.now() - startedAt < startMs) return false;
+      const wait = Math.min(maxWaitMs, startMs * 2 ** badStarts);
+      if (startedAt && !hasAnswered && Date.now() - startedAt < wait) return false;
       if (child && ++fails < maxFails) return false;
       if (startedAt && !wasDown) {
         wasDown = true;
@@ -143,7 +150,8 @@ const link = service(
     return status === 401 || (status === 0 && !(await statusOf(ONLINE)));
   },
   LINK_START_MS,
-  LINK_FAILS
+  LINK_FAILS,
+  LINK_MAX_WAIT_MS
 );
 
 /** The address changes at each start, so the old links end. */

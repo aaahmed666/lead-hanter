@@ -82,7 +82,8 @@ def test_card_has_a_draft_to_copy_and_a_button_for_each_decision(lead):
     lead.text = "سؤال <script> & مشروع"
     text = card_text(lead)
     assert "&lt;script&gt; &amp;" in text and "<code>" in text
-    link, actions = keyboard(lead)["inline_keyboard"]
+    link, suggested, actions = keyboard(lead)["inline_keyboard"]
+    assert suggested[0]["url"].startswith("https://x.com/intent/post?in_reply_to=1&text=")
     assert link[0]["url"] == lead.url
     assert [b["callback_data"].split(":")[0] for b in actions] == ["replied", "skip", "wrong"]
     assert all(len(b["callback_data"].encode()) <= 64 for b in actions)
