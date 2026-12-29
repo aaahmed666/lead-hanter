@@ -1,6 +1,7 @@
 import { ASKS_HOUR, DAY_MS, SUMMARY_HOUR } from "@/lib/constants";
-import { dayOf, hourOf } from "@/lib/saudiTime";
+import { dayOf, hourOf, OWNER_ZONE } from "@/lib/saudiTime";
 import { summaryOf } from "@/lib/summary";
+import { readActivity } from "./activityRepo";
 import { isTelegramReady } from "./env";
 import { joinedGroups, lastSearchAt, listLeads } from "./leadsRepo";
 import { readPrices } from "./providersRepo";
@@ -16,9 +17,11 @@ const post = async (body: object): Promise<{ cards: number }> => {
   return { cards: Number(cards) || 0 };
 };
 
-/** The day's numbers, then the requests that still wait, each with its buttons. */
-export const sendSummary = (now = Date.now()) =>
-  post({
+/** What was done and what waits, then the requests that still need an answer, each with its buttons. */
+export function sendSummary(now = Date.now()) {
+  // Python writes +00:00 where toISOString writes Z; both sort alike up to the second.
+  const yesterday = new Date(now - DAY_MS).toISOString();
+  return post({
     step: "daily",
     ...summaryOf(
       {
@@ -26,13 +29,15 @@ export const sendSummary = (now = Date.now()) =>
         tasks: readBoard(now).today.tasks,
         prices: readPrices(),
         searchedAt: lastSearchAt(),
-        joined: joinedGroups(new Date(now - DAY_MS).toISOString()),
+        joined: joinedGroups(yesterday),
+        activity: readActivity(yesterday),
       },
       now,
     ),
   });
+}
 
-/** A ready message for each provider of the day, to the team's group. A person sends it on. */
+/** The day's price questions. Python sends the Telegram ones; the others are ready messages in the team's group. */
 export const sendAsks = (): Promise<{ cards: number }> =>
   post({
     step: "asks",
@@ -40,18 +45,18 @@ export const sendAsks = (): Promise<{ cards: number }> =>
   });
 
 const JOBS = {
-  asks: { hour: ASKS_HOUR, doneOn: "last_asks_on", send: sendAsks },
-  summary: { hour: SUMMARY_HOUR, doneOn: "last_summary_on", send: sendSummary },
+  asks: { hour: ASKS_HOUR, zone: undefined, doneOn: "last_asks_on", send: sendAsks },
+  summary: { hour: SUMMARY_HOUR, zone: OWNER_ZONE, doneOn: "last_summary_on", send: sendSummary },
 } as const;
 type Job = keyof typeof JOBS;
-const NAMES: Job[] = ["asks", "summary"];
+const NAMES: Job[] = ["summary", "asks"];
 const shared = globalThis as typeof globalThis & { leadHunterDailyTries?: Partial<Record<Job, number>> };
 const tries = () => (shared.leadHunterDailyTries ??= {});
 
 export function isJobDue(name: Job, now: number): boolean {
   const settings = readSettings();
-  const { hour, doneOn } = JOBS[name];
-  if (settings.handed_over_at || hourOf(now) < hour || settings[doneOn] === dayOf(now)) return false;
+  const { hour, zone, doneOn } = JOBS[name];
+  if (settings.handed_over_at || hourOf(now, zone) < hour || settings[doneOn] === dayOf(now)) return false;
   return now - (tries()[name] ?? 0) >= RETRY_MS && isTelegramReady();
 }
 

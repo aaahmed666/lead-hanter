@@ -16,11 +16,11 @@ const RECHECK_MS = 10_000;
 const FAILS = 3;
 /** A new link ends the old ones, so a slow connection gets time to come back. */
 const LINK_FAILS = 12;
-/** The first start installs and builds. A new address takes a while to open. */
+/** The first start installs and builds. Cloudflare can take a quarter of an hour to publish a new address. */
 const START_MS = 10 * 60_000;
-const LINK_START_MS = 2 * 60_000;
+const LINK_START_MS = 20 * 60_000;
 /** Each start asks Cloudflare for a new address, and asking too often gets refused. */
-const LINK_MAX_WAIT_MS = 30 * 60_000;
+const LINK_MAX_WAIT_MS = 60 * 60_000;
 const SEARCH_STALE_MS = 3 * 3_600_000;
 const ONLINE = "https://www.cloudflare.com/cdn-cgi/trace";
 const SHARE = path.join(ROOT, "data", "share.json");

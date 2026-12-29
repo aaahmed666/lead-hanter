@@ -21,6 +21,7 @@ from .provider_talk import OWNER, PROVIDER, RESUME, STOP, TASKS, US, ask_message
 from .single import only_one, when_dashboard_stops
 from .talks import STOPPED, TALK
 from .talks import show as show_talk
+from .telegram_reader import company_ready
 
 log = logging.getLogger(__name__)
 LOCK = ROOT / "data" / "bot.lock"
@@ -42,6 +43,7 @@ CHAT = "chat:"  # في جدول cards: من كتب لنا، ليصله الرد
 DRAFT_RE = re.compile(r"^\s*(رد|عرض)\s*[:：]\s*(.+)", re.DOTALL)
 OFFER_HOW = "اكتب السعر والمدة ردًا على الكارت، كده:\nعرض: 200 ريال خلال 3 أيام"
 QUEUED = "بتتبعت دلوقتي. الكارت هيتغير لما توصل."
+NO_COMPANY = "الطلبة بنراسلهم من حساب الشركة بس، ولسه ما اتسجلش دخوله على الجهاز. انسخ الرد وابعته من حساب الشركة."
 ALREADY = "الرسالة دي اتبعتت قبل كده أو في الطريق."
 ASK_WHY = "اكتب السبب ردًا على الرسالة، وأسجله."
 
@@ -109,6 +111,8 @@ class Bot:
             return self.answer(query, "اترد عليه قبل كده.")
         if not text or not can_send(lead.platform, lead.url):
             return self.answer(query, "الطلب ده ما ينفعش يتبعتله من هنا.")
+        if not company_ready():
+            return self.answer(query, NO_COMPANY, show_alert=True)
         queued = self.store.queue_send(lead.id, text, self.name_of(query["from"]), lead.url)
         self.answer(query, QUEUED if queued else ALREADY)
 

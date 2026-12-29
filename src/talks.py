@@ -118,6 +118,13 @@ class Talks:
         finally:
             store.close()
 
+    async def on_private(self, event) -> None:
+        try:
+            if event.is_private:
+                await self.on_incoming(event.chat_id, event.message)
+        except Exception:
+            log.exception("talks: تعذرت متابعة رد")
+
     async def on_incoming(self, peer: int, message) -> None:
         if not await asyncio.to_thread(self._store, lambda store: store.talk(peer)):
             return  # محادثة لا تخصنا: لا يُنظر في نصها

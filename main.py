@@ -42,6 +42,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         help="إضافة طلب واحد من JSON على stdin، وطباعة النتيجة JSON")
     parser.add_argument("--telegram", action="store_true",
                         help="ربط بوت Telegram؛ تستخدمه لوحة التحكم (JSON على stdin)")
+    parser.add_argument("--company", action="store_true",
+                        help="مع --telegram-login: حساب الشركة الذي يراسل الطلاب")
     parser.add_argument("--telegram-login", action="store_true",
                         help="دخول حساب تيليجرام مرة واحدة، لقراءة الجروبات")
     parser.add_argument("--listen", action="store_true",
@@ -284,7 +286,7 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(link_telegram(json.loads(sys.stdin.read()))))
             return 0
         if args.telegram_login:
-            return telegram_reader.login(load_secrets())
+            return telegram_reader.login(load_secrets(), company=args.company)
         if not args.alarm and not args.reclassify and handoff.handed_over_at(DATA_DIR):
             log.warning("الشغل منقول إلى جهاز آخر. استلمه من صفحة البحث في اللوحة أولًا")
             return HANDED_OVER

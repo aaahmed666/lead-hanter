@@ -118,7 +118,7 @@ def card_text(lead: Lead, state: str = "", reply: str = "") -> str:
     if state:
         return f"{card}\n<b>{escape(state)}</b>"
     reply = reply or draft(lead)
-    title = "رد مقترح، والزر يبعته من حساب أحمد" if can_send(lead.platform, lead.url) else "رد مقترح، المسه لنسخه"
+    title = "رد مقترح، والزر يبعته من حساب الشركة" if can_send(lead.platform, lead.url) else "رد مقترح، المسه لنسخه"
     return f"{card}\n{title}:\n<code>{escape(reply)}</code>\n{EDIT_HINT}" if reply else card
 
 
