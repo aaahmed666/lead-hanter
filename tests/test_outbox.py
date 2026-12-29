@@ -44,7 +44,7 @@ def reply(text, to=101):
 
 class FakeClient:
     def __init__(self, error=None, writer=None):
-        self.error, self.sent = error, []
+        self.error, self.sent, self.address = error, [], PERSON
         self.writer = writer or User(id=99)
 
     async def get_input_entity(self, group):
@@ -58,8 +58,8 @@ class FakeClient:
             return self.writer
 
         async def peer():
-            return PERSON
-        return Obj(get_sender=sender, get_input_sender=peer)
+            return self.address
+        return Obj(id=ids, get_sender=sender, get_input_sender=peer)
 
     async def send_private(self, person, text):
         if self.error:
@@ -278,3 +278,12 @@ def test_one_person_with_two_requests_gets_one_first_message(bot, calls, lead, s
         bot.handle(press(f"send:{one.id}", f"نص {one.id}"))
         send(client)
     assert len(client.sent) == 1 and "كلمناه" in calls[-1][1]["text"]
+
+
+def test_a_writer_without_an_address_is_reached_through_the_message(bot, lead, send):
+    client = FakeClient()
+    client.address = None
+    bot.handle(press(f"send:{lead.id}"))
+    assert send(client) is True
+    person = client.sent[0][0]
+    assert (person.user_id, person.msg_id) == (99, 5) and bot.store.talk(99)["status"] == "open"
