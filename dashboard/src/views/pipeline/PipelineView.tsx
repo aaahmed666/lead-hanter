@@ -10,7 +10,7 @@ import { ErrorMessage, Message, Skeleton } from "@/components/ui/states";
 import { formatNumber } from "@/lib/format";
 import { usePipeline } from "@/services/leads";
 import { STAGES, type Lead } from "@/types";
-import { PipelineRow } from "./PipelineRow";
+import { PipelineRow, type RowAction } from "./PipelineRow";
 
 const SKELETON_ROWS = [0, 1, 2];
 
@@ -33,10 +33,10 @@ interface StageSectionProps {
   title: string;
   hint?: string;
   leads: Lead[];
-  due?: boolean;
+  action?: RowAction;
 }
 
-function StageSection({ title, hint, leads, due }: StageSectionProps) {
+function StageSection({ title, hint, leads, action }: StageSectionProps) {
   const { t, i18n } = useTranslation();
   return (
     <section className={cardClass}>
@@ -52,7 +52,7 @@ function StageSection({ title, hint, leads, due }: StageSectionProps) {
       {leads.length ? (
         <ul>
           {leads.map((lead) => (
-            <PipelineRow key={lead.id} lead={lead} due={due} />
+            <PipelineRow key={lead.id} lead={lead} action={action} />
           ))}
         </ul>
       ) : (
@@ -77,8 +77,8 @@ export function PipelineView() {
         />
       </Card>
     );
-  const { due, stages } = pipeline.data;
-  const isEmpty = !due.length && STAGES.every((stage) => !stages[stage].length);
+  const { waiting, due, stages } = pipeline.data;
+  const isEmpty = !waiting.length && !due.length && STAGES.every((stage) => !stages[stage].length);
   return (
     <div className="flex flex-col gap-6">
       <PageHeader icon={<ListTodo />} title={t("pipeline.title")}>
@@ -95,8 +95,21 @@ export function PipelineView() {
         </Card>
       ) : (
         <>
+          {waiting.length > 0 && (
+            <StageSection
+              title={t("pipeline.waiting")}
+              hint={t("pipeline.waitingHint")}
+              leads={waiting}
+              action="answer"
+            />
+          )}
           {due.length > 0 && (
-            <StageSection title={t("pipeline.due")} hint={t("pipeline.dueHint")} leads={due} due />
+            <StageSection
+              title={t("pipeline.due")}
+              hint={t("pipeline.dueHint")}
+              leads={due}
+              action="remind"
+            />
           )}
           {STAGES.map((stage) => (
             <StageSection key={stage} title={t(`stage.${stage}`)} leads={stages[stage]} />

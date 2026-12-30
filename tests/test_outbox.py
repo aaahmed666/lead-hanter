@@ -289,3 +289,24 @@ def test_a_writer_without_an_address_is_reached_through_the_message(bot, lead, s
     assert send(client) is True
     person = client.sent[0][0]
     assert (person.user_id, person.msg_id) == (99, 5) and bot.store.talk(99)["status"] == "open"
+
+
+def ask_all(store, count):
+    store.save_providers([(f"shop-{i}", Lead("telegram", f"نحل مشاريع {i}", f"https://t.me/shops/{i}"))
+                          for i in range(1, count + 1)])
+    asks = [{"id": f"shop-{i}", "task": "B"} for i in range(1, count + 1)]
+    return telegram_setup.run({"step": "asks", "asks": asks}, SECRETS, store=store)
+
+
+def test_price_questions_stop_at_the_day_limit_and_the_rest_wait(bot, calls, config):
+    limit = config["telegram_sender"]["per_day"]
+    assert ask_all(bot.store, 10) == {"sent": True, "cards": limit}
+    assert bot.store.waiting_asks() == limit and not any("❌" in str(call) for call in calls)
+    assert bot.store.provider("shop-10")["status"] == "new"
+    assert ask_all(bot.store, 10)["cards"] == 0
+
+
+def test_no_price_question_while_telegram_refuses(bot):
+    sent = bot.store.queue_send("provider:x", "a", "auto", "https://t.me/a/1")
+    bot.store.end_send(sent, "stopped")
+    assert ask_all(bot.store, 2)["cards"] == 0 and bot.store.waiting_asks() == 0

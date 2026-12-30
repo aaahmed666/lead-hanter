@@ -12,7 +12,7 @@ const COLUMNS =
 const BUSY_TIMEOUT = "PRAGMA busy_timeout = 3000";
 
 /** Python owns the schema. No file yet means the tool has not run, which is an empty list and not an error. */
-function withDb<T>(fallback: T, readOnly: boolean, run: (db: DatabaseSync) => T): T {
+export function withDb<T>(fallback: T, readOnly: boolean, run: (db: DatabaseSync) => T): T {
   if (!existsSync(dbPath())) return fallback;
   const db = new DatabaseSync(dbPath(), { readOnly });
   try {
@@ -22,6 +22,11 @@ function withDb<T>(fallback: T, readOnly: boolean, run: (db: DatabaseSync) => T)
     db.close();
   }
 }
+
+export const hasTables = (db: DatabaseSync, ...names: string[]) =>
+  names.every((name) =>
+    db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name),
+  );
 
 // node:sqlite types rows as plain records; the column list above matches Lead.
 export const listLeads = (): Lead[] =>
@@ -120,7 +125,7 @@ export const lastSearchAt = (): string | null =>
 /** Telegram groups the reader joined since then (`../src/groups.py`). Python makes the table on its next run. */
 export const joinedGroups = (since: string): string[] =>
   withDb<string[]>([], true, (db) => {
-    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'groups'").get()) return [];
+    if (!hasTables(db, "groups")) return [];
     return db
       .prepare("SELECT title FROM groups WHERE status = 'joined' AND at >= ? ORDER BY at")
       .all(since)

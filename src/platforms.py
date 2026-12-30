@@ -39,9 +39,13 @@ def allows(config: dict, query: str, engine: str) -> bool:
     return engine in (_agent(config, query).get("engines") or [engine])
 
 
-def every(config: dict, query: str) -> timedelta:
-    agent = _agent(config, query)
+def every_of(config: dict, name: str | None) -> timedelta:
+    agent = (config.get("search_agents") or {}).get(name) or {}
     return timedelta(hours=agent["every_hours"]) if "every_hours" in agent else DEFAULT_EVERY
+
+
+def every(config: dict, query: str) -> timedelta:
+    return every_of(config, agent_of(query))
 
 
 def only(config: dict, agent: str) -> dict:

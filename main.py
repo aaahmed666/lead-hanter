@@ -9,7 +9,7 @@ from src.availability import check_all, is_available
 from src.collectors import COLLECTORS
 from src.collectors.base import Collector
 from src.config import ROOT, ConfigError, Secrets, load_config, load_secrets
-from src.coverage import due_providers, hourly_due, plan_queries
+from src.coverage import due_providers, due_youtube, hourly_due, plan_queries
 from src.db import LeadStore
 from src.models import Lead, QueryRun
 from src.cards import format_lead
@@ -17,7 +17,7 @@ from src.notifier import send_digest
 from src.platforms import PLATFORM_DOMAINS, agent_of, by_agent, only
 from src.quick_add import MANUAL, SITE, AddError, add
 from src.providers import offers_in
-from src import alarm, bot, handoff, telegram_reader, telegram_setup
+from src import alarm, bot, handoff, local_config, telegram_reader, telegram_setup
 from src.scoring import evaluate, is_club, is_excluded, is_relevant
 
 log = logging.getLogger("lead-hunter")
@@ -52,6 +52,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         help="استقبال أزرار تيليجرام والملاحظات ورسائل الطلبة")
     parser.add_argument("--handoff", action="store_true",
                         help="نقل الشغل من جهاز إلى آخر؛ تستخدمه لوحة التحكم (JSON على stdin)")
+    parser.add_argument("--split-config", action="store_true",
+                        help="مرة واحدة: نقل تعديلاتك من config.yaml إلى data/config.local.yaml ليسهل التحديث")
     parser.add_argument("--alarm", action="store_true", help="تجربة منبّه CAPTCHA لخمس ثوان")
     parser.add_argument("--reclassify", action="store_true",
                         help="إعادة تصنيف المحفوظ بقواعد config.yaml الحالية، دون بحث")
@@ -206,7 +208,7 @@ def recheck_saved(store: LeadStore) -> None:
 def preview(leads: list[Lead], config: dict) -> None:
     store = LeadStore(DB_PATH, CSV_PATH) if DB_PATH.exists() else None
     if store:
-        leads = [lead for lead in leads if not store.exists(lead.id)]
+        leads = [lead for lead in leads if not store.find(lead)]
         store.close()
     top = sorted((lead for lead in leads if lead.score >= config["min_score"]),
                  key=lambda lead: lead.score, reverse=True)[:config["max_notifications"]]
@@ -275,6 +277,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     setup_logging()
     try:
+        if args.split_config:
+            return local_config.split(ROOT / "config.yaml")
         if args.handoff:
             print(json.dumps(handoff.run(json.loads(sys.stdin.read()), DATA_DIR, ROOT / "config.yaml")))
             return 0
@@ -309,6 +313,8 @@ def main(argv: list[str] | None = None) -> int:
         config["search_queries"] = plan_queries(config, last_success)
         config["provider_queries"] = [query for query in due_providers(config, last_success)
                                       if args.agent in (None, agent_of(query))]
+        if not args.dry_run:
+            config["youtube_keywords"] = due_youtube(config, last_success)
         secrets = load_secrets()
         runs: list[QueryRun] = []
         if args.dry_run or args.source == "youtube":

@@ -2,9 +2,11 @@
 import hashlib
 import re
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import InitVar, dataclass, field
 from datetime import datetime, timezone
 from urllib.parse import urlparse
+
+from .posts import post_key
 
 URL_RE = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
 CONTACT_LINK_RE = re.compile(
@@ -86,9 +88,13 @@ class Lead:
     university: str | None = None
     specialty: str | None = None     # مفتاح من specialties في config.yaml
     country: str | None = None       # sa | eg | ly | other
+    # رقم الكاتب أو حسابه إن عُرف. لا يُحفظ: يدخل في المعرّف فقط، فلا يضيع طالب كتب جملة كتبها غيره
+    author: InitVar[str | None] = None
     id: str = field(init=False)
 
-    def __post_init__(self) -> None:
+    def __post_init__(self, author: str | None) -> None:
         self.text = clean(self.text)
-        digest = hashlib.sha256(normalize(self.text).encode()).hexdigest()[:24]
+        # النص نفسه من الكاتب نفسه طلب واحد ولو كرره في عدة جروبات. وإن جُهل الكاتب فكل منشور طلب
+        writer = author or account_of(self.platform, self.url) or post_key(self.platform, self.url) or ""
+        digest = hashlib.sha256("\n".join(filter(None, (normalize(self.text), writer))).encode()).hexdigest()[:24]
         self.id = f"{self.platform}-{digest}"

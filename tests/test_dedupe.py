@@ -97,3 +97,68 @@ def test_only_saudi_or_unknown_country_is_notified(tmp_path):
     store.save_new(leads)
     assert {lead.country for lead in store.pending(3, 10, 30)} == {"sa", None}
     store.close()
+
+
+ASK = "ابي احد يسوي لي مشروع تخرج"
+
+
+def in_group(group, author, text=ASK):
+    return Lead("telegram", text, f"https://t.me/{group}/1", author=author)
+
+
+def test_two_students_with_the_same_words_are_two_leads(store):
+    assert len(store.save_new([in_group("ksu", "1"), in_group("uqu", "2")])) == 2
+
+
+def test_one_student_in_two_groups_is_one_lead(store):
+    assert len(store.save_new([in_group("ksu", "1"), in_group("uqu", "1")])) == 1
+
+
+def test_the_writer_is_not_saved(store):
+    store.save_new([in_group("ksu", "987654321")])
+    row = store.conn.execute("SELECT * FROM leads").fetchone()
+    assert not any("987654321" in str(value) for value in tuple(row))
+
+
+def test_posts_saved_before_the_writer_counted_are_not_saved_again(store):
+    old = Lead("youtube", ASK, "https://www.youtube.com/watch?v=1&lc=Ug1")
+    old.id = "youtube-old"
+    store.save_new([old])
+    assert store.save_new([Lead("youtube", ASK, "https://www.youtube.com/watch?v=1&lc=Ug1", author="UC1")]) == []
+
+
+def test_a_request_pasted_without_a_link_is_known_by_its_text(store):
+    saved = in_group("ksu", "1")
+    store.save_new([saved])
+    assert store.find(Lead("telegram", ASK, "")) == saved.id
+    assert store.find(in_group("uqu", "2")) is None
+
+
+def stages(store, lead_id):
+    return [row["stage"] for row in store.conn.execute(
+        "SELECT stage FROM lead_stages WHERE lead_id = ? ORDER BY step", (lead_id,))]
+
+
+def test_what_was_reached_stays_after_a_refusal_and_a_wrong_press_is_undone(store):
+    one = lead()
+    store.save_new([one])
+    store.decide(one.id, status="replied", stage_at="2026-12-01T10:00:00+00:00")
+    store.decide(one.id, status="agreed", stage_at="2026-12-02T10:00:00+00:00")
+    store.decide(one.id, status="ignored", stage_at=None)
+    assert stages(store, one.id) == ["replied", "agreed"]
+    store.decide(one.id, status="replied", stage_at="2026-12-03T10:00:00+00:00")
+    assert stages(store, one.id) == ["replied"]
+    store.decide(one.id, status="new", stage_at=None)
+    assert stages(store, one.id) == []
+
+
+def test_stages_from_before_the_history_are_kept(tmp_path):
+    store = LeadStore(tmp_path / "a.db", tmp_path / "a.csv")
+    one = lead()
+    store.save_new([one])
+    store.conn.execute("DROP TRIGGER log_stage")
+    store.decide(one.id, status="interested", stage_at="2026-12-01T10:00:00+00:00")
+    store.close()
+    store = LeadStore(tmp_path / "a.db", tmp_path / "a.csv")
+    assert stages(store, one.id) == ["interested"]
+    store.close()

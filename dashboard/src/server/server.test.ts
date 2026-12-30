@@ -1,9 +1,10 @@
 // @vitest-environment node
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { parse } from "yaml";
 import { PATCH } from "@/app/api/leads/[id]/route";
 import { GET as getLeads } from "@/app/api/leads/route";
 import { GET as getConfig, PUT } from "@/app/api/search-config/route";
@@ -116,17 +117,41 @@ describe("search config", () => {
       { last_run: { status: "ok", found: 9 }, leads: 1, good: 1 },
     ]);
   });
-  it("changes one list and leaves the rest of the file alone", async () => {
+  const local = () => path.join(dir, "data/config.local.yaml");
+  it("keeps a change beside config.yaml, and forgets it when it is taken back", async () => {
     const res = await put("search_queries", ['site:x.com "مشروع تخرج"', 'ابي "فكرة"']);
     expect(res.status).toBe(200);
-    const saved = readFileSync(path.join(dir, "config.yaml"), "utf8");
-    expect(saved).toContain("# top comment");
-    expect(saved).toContain("# keep me");
-    expect(saved).toContain("[3, 6]");
-    expect(saved).toContain(`'site:x.com "مشروع تخرج"'`);
+    expect(readFileSync(path.join(dir, "config.yaml"), "utf8")).toBe(CONFIG);
     expect((await read()).search_queries).toEqual(['site:x.com "مشروع تخرج"', 'ابي "فكرة"']);
     expect((await res.json()).version).toBe((await read()).version);
+    expect(parse(readFileSync(local(), "utf8"))).toEqual({
+      lists: { search_queries: { add: ['ابي "فكرة"'], remove: ["second"] } },
+    });
+    expect((await put("search_queries", ['site:x.com "مشروع تخرج"', "second"])).status).toBe(200);
+    expect(existsSync(local())).toBe(false);
   });
+  it("receives the phrases of an update, and keeps the other local settings", async () => {
+    mkdirSync(path.join(dir, "data"));
+    writeFileSync(local(), "set: { min_score: 5 }\n");
+    expect((await put("search_queries", ["second", "on"])).status).toBe(200);
+    writeFileSync(
+      path.join(dir, "config.yaml"),
+      CONFIG.replace('  - "second"', '  - "second"\n  - "update"'),
+    );
+    expect((await read()).search_queries).toEqual(["second", "update", "on"]);
+    expect(readFileSync(local(), "utf8")).toContain('"on"');
+    expect(parse(readFileSync(local(), "utf8")).set).toEqual({ min_score: 5 });
+  });
+  it.each(["- a", "lists: [a]", "lists: { keywords: [a] }", "set: 1", "a: ["])(
+    "does not write over a local file with a mistake: %s",
+    async (text) => {
+      mkdirSync(path.join(dir, "data"));
+      writeFileSync(local(), text);
+      expect((await getConfig(request("/api/search-config"))).status).toBe(500);
+      expect((await put("keywords", ["a"], "v")).status).toBe(500);
+      expect(readFileSync(local(), "utf8")).toBe(text);
+    },
+  );
   it("fills a list that was empty", async () => {
     expect((await put("exclude_keywords", ["نوفر لك"])).status).toBe(200);
     expect((await read()).exclude_keywords).toEqual(["نوفر لك"]);

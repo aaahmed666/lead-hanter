@@ -23,7 +23,7 @@ class YouTubeCollector(Collector):
     def collect(self) -> Iterator[Lead]:
         cutoff = datetime.now(timezone.utc) - timedelta(days=self.config["max_age_days"])
         seen: set[str] = set()
-        for keyword in self.config["keywords"]:
+        for keyword in self.config.get("youtube_keywords", self.config["keywords"]):
             if self.out_of_time():
                 return
             self.query_status[keyword] = "failed"
@@ -67,4 +67,5 @@ class YouTubeCollector(Collector):
                 continue
             # author_hint يُترك فارغًا: YouTube يعيد معرّف الحساب (@handle) لا اسمًا عامًا
             yield Lead(platform="youtube", text=snippet["textDisplay"], published_at=published,
+                       author=(snippet.get("authorChannelId") or {}).get("value"),
                        url=f"https://www.youtube.com/watch?v={video_id}&lc={comment['id']}")

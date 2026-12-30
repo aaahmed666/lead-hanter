@@ -28,5 +28,7 @@ export const TODAY_SIZE = 10;
 /** Days a post stays in "answer today", and days without an answer before a reminder. */
 export const TODAY_MAX_AGE = 30;
 export const REMIND_AFTER_DAYS = 2;
+/** Daily copies of the database that stay on the machine. */
+export const BACKUPS_KEPT = 14;
 /** 0 means again as soon as the last one ends. */
 export const SEARCH_EVERY_HOURS = [0, 1, 3, 6, 12, 24] as const;

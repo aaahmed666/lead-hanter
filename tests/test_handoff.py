@@ -7,8 +7,9 @@ import pytest
 
 import main
 from src import handoff
-from src.config import ROOT
+from src.config import ROOT, load_config
 from src.db import LeadStore
+from src.local_config import read_local, write_local
 from src.models import Lead
 
 T1, T2 = "2026-12-27T10:00:00.000Z", "2026-12-27T12:00:00.000Z"
@@ -62,9 +63,12 @@ def windows(tmp_path):
 
 def test_work_goes_there_and_comes_back(mac, windows):
     (mac.data / "tasks.json").write_text('{"days": []}', encoding="utf-8")
-    mac.config.write_text(mac.config.read_text(encoding="utf-8") + "\n# من الماك\n", encoding="utf-8")
+    before = windows.config.read_bytes()
+    mac_changes = {"lists": {"keywords": {"add": ["كلمة من الماك"], "remove": []}}, "set": {"min_score": 6}}
+    write_local(mac.config, mac_changes)
     assert windows.take(mac.give(T1)) == {"done": True, "leads": 2}
-    assert windows.texts() == ["اول", "ثاني"] and "# من الماك" in windows.config.read_text(encoding="utf-8")
+    assert windows.texts() == ["اول", "ثاني"] and windows.config.read_bytes() == before
+    assert load_config(windows.config) == load_config(mac.config) and read_local(windows.config) == mac_changes
     assert json.loads((windows.data / "settings.json").read_text()) == {"auto_search": True, "handed_over_at": None}
     assert "ثاني" in (windows.data / "leads.csv").read_text(encoding="utf-8-sig")
     assert (windows.data / "tasks.json").exists()

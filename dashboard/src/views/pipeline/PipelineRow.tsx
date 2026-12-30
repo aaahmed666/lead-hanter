@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, ExternalLink } from "lucide-react";
+import { BellRing, Check, ExternalLink } from "lucide-react";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import { ContactBox } from "@/components/ContactBox";
@@ -16,8 +16,15 @@ import { isTakenByOther } from "@/lib/team";
 import { useViewer } from "@/providers/ViewerProvider";
 import type { Lead } from "@/types";
 
-/** One student in follow-up. `due` adds the reminder button. */
-export const PipelineRow = memo(function PipelineRow({ lead, due = false }: { lead: Lead; due?: boolean }) {
+/** What the row asks for first: a reminder to the student, or our answer to them. */
+export type RowAction = "remind" | "answer";
+const ACTIONS = {
+  remind: { icon: <BellRing />, label: "pipeline.reminded", toast: "pipeline.remindedToast" },
+  answer: { icon: <Check />, label: "pipeline.answered", toast: "pipeline.answeredToast" },
+} as const;
+
+/** One student in follow-up. Its button records the same stage again, which restarts the clock. */
+export const PipelineRow = memo(function PipelineRow({ lead, action }: { lead: Lead; action?: RowAction }) {
   const { t, i18n } = useTranslation();
   const { save, pending } = useSaveLead(lead);
   const { name: me } = useViewer();
@@ -56,16 +63,16 @@ export const PipelineRow = memo(function PipelineRow({ lead, due = false }: { le
         </p>
       )}
       {lead.contact && <ContactBox lead={lead} contact={lead.contact} />}
-      {due && (
+      {action && (
         <Button
           variant="primary"
-          icon={<BellRing />}
+          icon={ACTIONS[action].icon}
           className="self-start"
           disabled={pending !== null || isTakenByOther(lead, me)}
-          loading={pending?.status === "replied"}
-          onClick={() => void save({ status: "replied" }, t("pipeline.remindedToast"))}
+          loading={pending?.status === lead.status}
+          onClick={() => void save({ status: lead.status }, t(ACTIONS[action].toast))}
         >
-          {t("pipeline.reminded")}
+          {t(ACTIONS[action].label)}
         </Button>
       )}
       <AssigneeControl lead={lead} pending={pending} onSave={save} />

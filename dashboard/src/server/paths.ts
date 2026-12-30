@@ -5,6 +5,10 @@ export const toolDir = () => path.resolve(process.env.LEAD_HUNTER_DIR ?? path.jo
 
 export const dbPath = () => path.join(toolDir(), "data", "leads.db");
 export const configPath = () => path.join(toolDir(), "config.yaml");
+/** What the user changed on top of config.yaml. */
+export const localConfigPath = () => path.join(toolDir(), "data", "config.local.yaml");
+/** One copy of the database a day. */
+export const backupsPath = () => path.join(toolDir(), "data", "backups");
 export const pythonPath = () =>
   process.platform === "win32"
     ? path.join(toolDir(), ".venv", "Scripts", "python.exe")

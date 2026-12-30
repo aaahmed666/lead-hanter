@@ -1,3 +1,4 @@
+import { keepBackup } from "./backup";
 import { readSearchRun, startSearchRun } from "./searchRun";
 import { runDailyJobs } from "./dailyJobs";
 import { readSettings, writeSettings } from "./settings";
@@ -44,6 +45,7 @@ export function startScheduler() {
   keepWorking();
   shared.leadHunterTimer = setInterval(() => {
     keepWorking();
+    keepBackup();
     tick();
     void runDailyJobs();
   }, TICK_MS);

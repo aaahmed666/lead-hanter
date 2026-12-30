@@ -2,7 +2,8 @@
 أداة محلية تجمع الأسئلة العامة عن مشاريع التخرج وترتبها. لا ترد ولا تراسل أحدًا وحدها: سؤال السعر يذهب كل يوم إلى معلني تيليجرام من الحساب الشخصي. وأول رسالة لأي طالب تخرج بضغطة منك على «📨 ابعت» في الكارت، من حساب الشركة (`python main.py --telegram-login --company` مرة واحدة)، ومن يرد تصله ردود جاهزة محدودة، والسعر والأسئلة تنتظرك. وتنضم وحدها إلى جروبات تيليجرام العامة للطلاب لتقرأها، ويوقف ذلك `group_joiner.per_day: 0` في `config.yaml`.
 1. ثبّت Python 3.11+ و Google Chrome، ثم: `python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.lock` (نسخ مثبّتة ومجرّبة؛ `requirements.txt` للترقية)
 2. انسخ `.env.example` إلى `.env` وأضف `YOUTUBE_API_KEY` (من Google Cloud Console) و `TELEGRAM_BOT_TOKEN` (من BotFather) و `TELEGRAM_CHAT_ID`.
-3. عدّل الكلمات المفتاحية في `config.yaml` إذا أردت.
+3. عدّل الكلمات المفتاحية من صفحة البحث في اللوحة. تُحفظ في `data/config.local.yaml` فوق `config.yaml`، فلا يتعارض معها `git pull`. ولأي إعداد آخر اكتبه هناك تحت `set:`، مثل `set: {min_score: 6}`.
+   إذا كانت لوحتك عدّلت `config.yaml` قبل هذا الإصدار، شغّل مرة واحدة: `python main.py --split-config`
 4. جرّب دون حفظ أو إرسال: `python main.py --source youtube --dry-run`
 5. شغّل يوميًا: `python main.py --interactive` (يفتح Chrome وينتظرك إذا ظهرت CAPTCHA؛ بدونها يتخطى المحرك). النتائج في `data/` والأخطاء في `logs/app.log`.
    منصة واحدة فقط: `python main.py --interactive --agent x`. وكلاء المنصات ومواعيدهم في `search_agents` داخل `config.yaml`.
@@ -21,6 +22,11 @@
 | التشغيل مع فتح الجهاز | `autostart-mac.command` (وللإلغاء: `autostart-mac.command off`). يراقب اللوحة ورابطها كل دقيقة ويعيد ما توقف | `autostart-windows.cmd` (وللإلغاء: `autostart-windows.cmd off`) |
 
 يحتاج الجهاز إلى Node 22 وPython 3.12 وChrome، وإلى `cloudflared` للرابط. الباقي يُثبَّت وحده أول مرة. امنع الجهاز من السكون ما دام يبحث.
+
+## النسخ الاحتياطية
+
+اللوحة تحفظ نسخة من الطلبات كل يوم في `data/backups/`، وتبقي آخر 14. هي على الجهاز نفسه، فانسخ المجلد إلى فلاشة من وقت لآخر. وما تحذفه، مثل وسيلة تواصل طالب، يبقى في النسخ القديمة حتى 14 يومًا.
+للرجوع إلى نسخة: أوقف اللوحة، واحفظ `data/leads.db` الحالي في مكان آخر، ثم ضع النسخة مكانه بالاسم نفسه.
 
 ## نقل الشغل بين جهازين
 

@@ -1,4 +1,5 @@
 import { STAGES, type Lead, type Report, type ReportPeriod, type ReportRow } from "@/types";
+import type { StageDates } from "@/types/progress";
 import { DAY_MS } from "./constants";
 import { kindOf, stageOf } from "./leads";
 
@@ -21,9 +22,15 @@ const byValue = (a: ReportRow, b: ReportRow) =>
 
 /**
  * Counts what happened inside the period: a request on the day it was found, and a stage on the day it was
- * reached. A client found last month who agreed this week counts as a client of this week.
+ * reached. A client found last month who agreed this week counts as a client of this week. `history` keeps the
+ * stages of a student who refused later; a lead without one is counted by its present stage.
  */
-export function buildReport(leads: Lead[], period: ReportPeriod, now = Date.now()): Report {
+export function buildReport(
+  leads: Lead[],
+  period: ReportPeriod,
+  now = Date.now(),
+  history: ReadonlyMap<string, StageDates> = new Map(),
+): Report {
   const since = period === "all" ? -Infinity : now - Number(period) * DAY_MS;
   const inPeriod = (iso: string | null) => (iso ? Date.parse(iso) >= since : period === "all");
 
@@ -33,8 +40,9 @@ export function buildReport(leads: Lead[], period: ReportPeriod, now = Date.now(
       const name = nameOf(lead);
       if (name === null || kindOf(lead) !== "request") continue;
       const row = rows.get(name) ?? emptyRow(name);
-      const stage = stageOf(lead);
-      const step = stage && inPeriod(lead.stage_at) ? STAGES.indexOf(stage) : -1;
+      const present = stageOf(lead);
+      const dates: StageDates = { ...(present && { [present]: lead.stage_at }), ...history.get(lead.id) };
+      const step = STAGES.findLastIndex((stage) => stage in dates && inPeriod(dates[stage] ?? null));
       if (inPeriod(lead.collected_at)) row.found += 1;
       if (step >= 0) row.contacted += 1;
       if (step >= 1) row.interested += 1;

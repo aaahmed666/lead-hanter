@@ -1,7 +1,7 @@
 """توزيع البحث على الجامعات والمواضيع والمنصات بالدور بين مرات التشغيل."""
 from datetime import datetime, timedelta, timezone
 
-from .platforms import every
+from .platforms import every, every_of
 
 
 def coverage_queries(config: dict) -> list[str]:
@@ -18,6 +18,12 @@ def due_fixed(config: dict, last_success: dict[str, str]) -> list[str]:
     now = datetime.now(timezone.utc)
     return [query for query in config["search_queries"]
             if last_success.get(query, "") < (now - every(config, query)).isoformat()]
+
+
+def due_youtube(config: dict, last_success: dict[str, str]) -> list[str]:
+    """كلمات التعليقات التي حان موعدها. يوتيوب يسمح بمئة بحث في اليوم، وكل كلمة بحث."""
+    since = (datetime.now(timezone.utc) - every_of(config, "youtube")).isoformat()
+    return [word for word in config["keywords"] if last_success.get(word, "") < since]
 
 
 def due_providers(config: dict, last_success: dict[str, str]) -> list[str]:

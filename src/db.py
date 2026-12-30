@@ -4,7 +4,7 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from .models import Lead, QueryRun, utc_now
+from .models import Lead, QueryRun, normalize, utc_now
 from .posts import post_key
 
 COLUMNS = ("id", "platform", "text", "url", "author_hint", "published_at",
@@ -123,9 +123,35 @@ CREATE TABLE IF NOT EXISTS work_log (
     text   TEXT NOT NULL,
     met_at TEXT
 );
+-- أول مرة وصل فيها الطلب إلى كل مرحلة، للتقرير. تكتبه القاعدة نفسها مهما كان من غيّر الحالة.
+CREATE TABLE IF NOT EXISTS lead_stages (
+    lead_id TEXT NOT NULL,
+    stage   TEXT NOT NULL,
+    step    INTEGER NOT NULL,
+    at      TEXT NOT NULL,
+    PRIMARY KEY (lead_id, stage)
+);
 CREATE INDEX IF NOT EXISTS idx_query_runs_query ON query_runs(query, id DESC);
 CREATE INDEX IF NOT EXISTS idx_leads_score ON leads(score DESC);
 CREATE INDEX IF NOT EXISTS idx_leads_status ON leads(status);
+"""
+
+
+# بعد _add_missing_columns، لأن stage_at عمود أضيف لاحقًا.
+# الرجوع إلى مرحلة سابقة تصحيح لضغطة خطأ، فتُحذف المراحل بعدها. والاستبعاد لا يمحو ما حدث.
+_STEP = "CASE {}.status WHEN 'replied' THEN 0 WHEN 'interested' THEN 1 WHEN 'agreed' THEN 2 WHEN 'done' THEN 3 END"
+STAGE_LOG = f"""
+CREATE TRIGGER IF NOT EXISTS log_stage AFTER UPDATE OF status ON leads
+WHEN NEW.status IS NOT OLD.status AND NEW.status <> 'ignored'
+BEGIN
+    DELETE FROM lead_stages WHERE lead_id = NEW.id AND step > COALESCE({_STEP.format('NEW')}, -1);
+    INSERT OR IGNORE INTO lead_stages
+        SELECT NEW.id, NEW.status, {_STEP.format('NEW')}, COALESCE(NEW.stage_at, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+        WHERE {_STEP.format('NEW')} IS NOT NULL;
+END;
+INSERT OR IGNORE INTO lead_stages
+    SELECT id, status, {_STEP.format('leads')}, stage_at FROM leads
+    WHERE {_STEP.format('leads')} IS NOT NULL AND stage_at IS NOT NULL;
 """
 
 
@@ -136,6 +162,8 @@ class LeadStore:
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)
         self._add_missing_columns()
+        if not self.conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'log_stage'").fetchone():
+            self.conn.executescript(STAGE_LOG)
 
     def close(self) -> None:
         self.conn.close()
@@ -176,12 +204,14 @@ class LeadStore:
         return added
 
     def find(self, lead: Lead) -> str | None:
-        """معرّف النتيجة نفسها إن كانت محفوظة، بالنص أو برابط المنشور."""
+        """معرّف النتيجة نفسها إن كانت محفوظة، برابط المنشور، أو بالنص إذا لُصق بلا رابط."""
         if self.exists(lead.id):
             return lead.id
         key = post_key(lead.platform, lead.url)
-        rows = self.conn.execute("SELECT id, url FROM leads WHERE platform = ?", (lead.platform,)) if key else []
-        return next((row["id"] for row in rows if post_key(lead.platform, row["url"]) == key), None)
+        text = normalize(lead.text)
+        rows = self.conn.execute("SELECT id, url, text FROM leads WHERE platform = ?", (lead.platform,))
+        return next((row["id"] for row in rows if (post_key(lead.platform, row["url"]) == key if key
+                                                   else normalize(row["text"]) == text)), None)
 
     def save_contact(self, lead_id: str, contact: str) -> None:
         with self.conn:
@@ -366,6 +396,10 @@ class LeadStore:
                                  (since.astimezone(timezone.utc).isoformat(timespec="seconds"), to_students)).fetchall()
         statuses = [row["status"] for row in rows]
         return statuses.count("sent"), "stopped" in statuses
+
+    def waiting_asks(self) -> int:
+        return self.conn.execute("""SELECT COUNT(*) FROM outbox WHERE target LIKE 'provider:%'
+                                    AND status IN ('queued', 'sending')""").fetchone()[0]
 
     def has_queued(self, target: str) -> bool:
         return self.conn.execute("SELECT 1 FROM outbox WHERE target = ? AND status IN ('queued', 'sending')",
