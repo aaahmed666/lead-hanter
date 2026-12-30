@@ -16,6 +16,9 @@ HANDLE_RE = re.compile(r"(?<![\w/])@[\w.]{2,}")
 # 9 أرقام فأكثر، حتى لا تُحذف السنوات الدراسية مثل 2025-2026
 PHONE_RE = re.compile(r"(?<!\d)\+?\d(?:[\s().-]?\d){8,14}(?!\d)")
 
+# جوال سعودي أو مصري، أو رقم بمفتاح دولته. الرقم الجامعي لا يطابقها
+MOBILE_RE = re.compile(r"(?:(?:\+|00)[1-9]\d{9,13}|9665\d{8}|201[0125]\d{8}|05\d{8}|01[0125]\d{8})")
+
 _LETTERS = str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ى": "ي", "ة": "ه", "ـ": None})
 
 
@@ -31,6 +34,17 @@ def redact(text: str) -> str:
     text = EMAIL_RE.sub("[محذوف]", text)
     text = PHONE_RE.sub("[محذوف]", text)
     return HANDLE_RE.sub("[محذوف]", text)
+
+
+def mobile_in(text: str) -> str | None:
+    """أول رقم جوال في النص، بأرقام لاتينية وبلا فواصل."""
+    text = unicodedata.normalize("NFKC", text).replace("٫", ".")
+    for match in PHONE_RE.finditer(text):
+        plus = "+" if match[0].startswith("+") else ""
+        number = plus + "".join(str(unicodedata.digit(c)) for c in match[0] if c.isdigit())
+        if MOBILE_RE.fullmatch(number):
+            return number
+    return None
 
 
 def clean(text: str) -> str:
