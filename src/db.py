@@ -217,6 +217,9 @@ class LeadStore:
         with self.conn:
             self.conn.execute("INSERT OR REPLACE INTO contacts VALUES (?, ?, ?)", (lead_id, contact, utc_now()))
 
+    def has_contact(self, lead_id: str) -> bool:
+        return self.conn.execute("SELECT 1 FROM contacts WHERE lead_id = ?", (lead_id,)).fetchone() is not None
+
     def all_leads(self) -> list[Lead]:
         return [self._to_lead(row) for row in self.conn.execute("SELECT * FROM leads ORDER BY rowid")]
 

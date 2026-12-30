@@ -1,7 +1,7 @@
 """متابعة من راسلناه من الجروبات حين يرد علينا في الخاص.
 
-الرد التلقائي من نصوص جاهزة فقط: تعريف بالخدمات، وسؤال عن المطلوب، وتأكيد وصول التفاصيل. كل نص مرة واحدة للشخص.
-السعر، وأي سؤال آخر، ينتظر الفريق. ولا تُقرأ أي محادثة خاصة لم نبدأها من زر الإرسال.
+الرد التلقائي من نصوص جاهزة فقط: تعريف بالخدمات، وسؤال عن المطلوب، والسعر المبدئي، وتأكيد وصول التفاصيل. كل نص مرة واحدة للشخص.
+السعر النهائي، وأي سؤال آخر، ينتظر الفريق. ومن أرسل رقم جواله يُحفظ مع طلبه، ويكمل معه الفريق. ولا تُقرأ أي محادثة خاصة لم نبدأها من زر الإرسال.
 """
 import asyncio
 import logging
@@ -13,7 +13,7 @@ from .config import Secrets
 from .db import LeadStore
 from .http import RequestFailed
 from .matching import contains_any
-from .models import clean, normalize
+from .models import clean, mobile_in, normalize
 from .notifier import call, send_text
 
 log = logging.getLogger(__name__)
@@ -26,6 +26,7 @@ SHORT = 5  # «ما ابي» وحدها رفض، وفي جملة طويلة قد
 NO_TEXT = "[أرسل ملفًا أو صورة]"
 STATES = {OPEN: "🤖 المتابعة تلقائية.", WAITING: "✋ محتاج ردك أنت.",
           MANUAL: "👤 حد من الفريق بيكلمه، فالرد التلقائي وقف.", STOPPED: "⏹ المتابعة وقفت، ومش هنكتب له تاني."}
+LEFT_NUMBER = "📱 ساب رقمه. هتلاقيه في صفحة المتابعة، كلمه واتساب."
 HOW = "<i>للرد: رد على الرسالة دي بـ «رد: النص» أو «عرض: 200 ريال خلال 3 أيام»، وبعدها اضغط ابعت</i>"
 
 
@@ -35,6 +36,8 @@ def decide(text: str, words: dict) -> tuple[str, str]:
         return (STOPPED if len(text.split()) <= SHORT else WAITING), ""
     if text == NO_TEXT or contains_any(text, words["ask_team"]):
         return WAITING, ""
+    if contains_any(text, words.get("price", [])):
+        return OPEN, "price"
     if contains_any(text, words["services"]):
         return OPEN, "services"
     said = normalize(text).replace("،", " ").replace(".", " ").split()
@@ -46,7 +49,8 @@ def decide(text: str, words: dict) -> tuple[str, str]:
     return OPEN, "ack"
 
 
-def card(talk: dict, lead, messages: list[dict], reply: str = "") -> tuple[str, dict]:
+def card(talk: dict, lead, messages: list[dict], reply: str = "",
+         has_number: bool = False) -> tuple[str, dict]:
     lines, size = [], 0
     for one in reversed(messages):
         by = {AUTO: "رد تلقائي", "owner": "", None: ""}.get(one["by"], one["by"])
@@ -59,6 +63,8 @@ def card(talk: dict, lead, messages: list[dict], reply: str = "") -> tuple[str, 
     link = f"tg://user?id={talk['peer']}"
     parts = [f"💬💬💬 <b><a href='{link}'>محادثة مع طالب</a></b>\n{escape(lead.text[:200])}", "\n".join(reversed(lines)),
              f"<b>{STATES[talk['status']]}</b>"]
+    if has_number:
+        parts.append(f"<b>{LEFT_NUMBER}</b>")
     rows = []
     if talk["status"] == STOPPED:
         return "\n\n".join(parts), {"inline_keyboard": []}
@@ -75,7 +81,7 @@ def show(peer: int, secrets: Secrets, store: LeadStore, fresh: bool = False, rep
     found = store.get(talk["lead_id"]) if talk else None
     if not found:
         return
-    text, buttons = card(talk, found[0], store.talk_messages(peer), reply)
+    text, buttons = card(talk, found[0], store.talk_messages(peer), reply, store.has_contact(talk["lead_id"]))
     options = {"text": text, "parse_mode": "HTML", "reply_markup": buttons}
     old = store.cards_of(f"{TALK}{peer}")
     try:
@@ -96,7 +102,11 @@ def receive(peer: int, message_id: int, text: str, words: dict, secrets: Secrets
         return
     if talk["status"] == STOPPED:
         return
-    if talk["status"] == OPEN:
+    if number := mobile_in(text):  # أرسله بنفسه لنكلمه، فالباقي للفريق
+        store.save_contact(talk["lead_id"], number)
+        if talk["status"] == OPEN:
+            store.set_talk(peer, WAITING)
+    elif talk["status"] == OPEN:
         status, key = decide(said, words)
         if status != OPEN:
             store.set_talk(peer, status)
