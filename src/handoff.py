@@ -11,8 +11,11 @@ import zipfile
 from contextlib import closing
 from pathlib import Path
 
+import yaml
+
 from .config import ConfigError, load_config
 from .db import LeadStore
+from .local_config import NAME, difference, local_path, write_local
 
 VERSION = 1
 BUNDLE = "handoff.zip"
@@ -56,7 +59,8 @@ def export(data: Path, config_path: Path, at: str) -> dict:
         with zipfile.ZipFile(unfinished, "w", zipfile.ZIP_DEFLATED) as bundle:
             bundle.writestr(MANIFEST, json.dumps({"version": VERSION, "exported_at": at}))
             bundle.write(Path(folder, DB), DB)
-            bundle.write(config_path, CONFIG)
+            # الإعدادات كما تعمل هنا، بعد التعديلات. الجهاز الآخر يحفظ ما يختلف عن ملفه الأساسي فقط
+            bundle.writestr(CONFIG, yaml.safe_dump(load_config(config_path), allow_unicode=True, sort_keys=False))
             for name in (SETTINGS, *OPTIONAL):
                 if (data / name).exists():
                     bundle.write(data / name, name)
@@ -99,6 +103,9 @@ def _keep_old(data: Path, config_path: Path) -> None:
     if (data / DB).exists():
         _copy_db(data / DB, folder / DB)
     shutil.copyfile(config_path, folder / CONFIG)
+    (folder / NAME).unlink(missing_ok=True)
+    if local_path(config_path).exists():
+        shutil.copyfile(local_path(config_path), folder / NAME)
     for name in (SETTINGS, *OPTIONAL):
         if (data / name).exists():
             shutil.copyfile(data / name, folder / name)
@@ -121,7 +128,8 @@ def receive(data: Path, config_path: Path) -> dict:
             store.rewrite_csv()
         finally:
             store.close()
-        shutil.copyfile(folder / CONFIG, config_path)
+        base = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+        write_local(config_path, difference(base, load_config(folder / CONFIG)))
         for one in OPTIONAL:
             if (folder / one).exists():
                 os.replace(folder / one, data / one)

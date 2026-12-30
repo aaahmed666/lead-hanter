@@ -105,7 +105,8 @@ def to_lead(chat, message, config: dict) -> Lead | None:
             or is_excluded(text, config.get("exclude_keywords") or [])):
         return None
     url = message_url(chat, message.id)
-    lead = Lead("telegram", text, url, message.date.isoformat(timespec="seconds"), query=SOURCE)
+    lead = Lead("telegram", text, url, message.date.isoformat(timespec="seconds"), query=SOURCE,
+                author=str(message.sender_id) if getattr(message, "sender_id", None) else None)
     lead.university = university_of(text, url, config) or university_of(chat.title, "", config)
     evaluate(lead, config)
     return None if lead.intent == "mention" else lead

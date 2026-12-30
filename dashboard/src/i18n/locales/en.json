@@ -31,8 +31,8 @@
   "errors": {
     "title": "The data did not load",
     "server_error": "The tool's files could not be read. Run python main.py once, then try again.",
-    "config_invalid": "config.yaml has a formatting mistake. Fix it, then try again.",
-    "config_changed": "config.yaml was changed elsewhere, so the list was refreshed. Make your edit again.",
+    "config_invalid": "config.yaml or data/config.local.yaml has a formatting mistake. Fix it, then try again.",
+    "config_changed": "The settings were changed elsewhere, so the list was refreshed. Make your edit again.",
     "lead_not_found": "This request no longer exists.",
     "list_empty": "Keep at least one phrase.",
     "invalid_phrase": "The phrase is empty, repeated or too long.",
@@ -214,7 +214,7 @@
   },
   "search": {
     "title": "What the tool looks for",
-    "intro": "Change what the tool searches for. Each change is saved to config.yaml and used on the next run.",
+    "intro": "Change what the tool searches for. Each change is saved on this computer and used on the next run.",
     "attention_zero": "No phrase needs a change.",
     "attention_one": "One phrase needs a change.",
     "attention_other": "{{formatted}} phrases need a change.",
@@ -398,6 +398,10 @@
   "pipeline": {
     "title": "Student follow-up",
     "intro": "Change the stage as the conversation moves on.",
+    "waiting": "Waiting for your answer",
+    "waitingHint": "They wrote back on Telegram and have not been answered yet.",
+    "answered": "I answered",
+    "answeredToast": "Moved out of the waiting list",
     "due": "Remind them today",
     "dueHint": "You replied two or more days ago and recorded no answer.",
     "reminded": "Reminded now",

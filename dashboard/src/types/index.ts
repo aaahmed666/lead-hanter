@@ -105,6 +105,8 @@ export interface TodayPage {
 }
 
 export interface PipelinePage {
+  /** Students who wrote to us on Telegram and wait for an answer, longest wait first. */
+  waiting: Lead[];
   due: Lead[];
   stages: Record<Stage, Lead[]>;
 }

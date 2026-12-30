@@ -1,12 +1,13 @@
 """ربط بوت Telegram من لوحة التحكم: التحقق من التوكن، ثم معرفة محادثة المستخدم، ثم رسالة تجربة."""
 import re
 import secrets as random
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from dotenv import set_key
 
-from .cards import can_send
-from .config import ROOT, Secrets
+from .cards import SAUDI, can_send
+from .config import ROOT, Secrets, load_config
 from .db import LeadStore
 from .http import RequestFailed, request_json
 from .notifier import send_digest, tell_team
@@ -81,17 +82,31 @@ def send_daily(data: dict, secrets: Secrets, store: LeadStore) -> dict:
     return {"sent": True, "cards": send_digest([one[0] for one in found if one], secrets, store)}
 
 
-def send_asks(data: dict, secrets: Secrets, store: LeadStore) -> dict:
-    """سؤال السعر لمعلني اليوم. معلن تيليجرام يصله من الحساب الشخصي وحده، وغيره رسالة جاهزة في الجروب."""
+def asks_left(store: LeadStore, sender: dict, now: datetime) -> int:
+    """كم سؤالًا يخرج اليوم من الحساب الشخصي. لا شيء ما دام تيليجرام يمنع مراسلة الغرباء."""
+    if store.stopped_since(now - timedelta(days=sender["rest_days"])):
+        return 0
+    midnight = now.astimezone(SAUDI).replace(hour=0, minute=0, second=0, microsecond=0)
+    return max(0, sender["per_day"] - store.sent_since(midnight)[0] - store.waiting_asks())
+
+
+def send_asks(data: dict, secrets: Secrets, store: LeadStore, sender: dict) -> dict:
+    """سؤال السعر لمعلني اليوم. معلن تيليجرام يصله من الحساب الشخصي وحده، وغيره رسالة جاهزة في الجروب.
+
+    ما زاد على حد اليوم في تيليجرام يبقى جديدًا، ودوره في يوم آخر."""
     if not secrets.telegram_bot_token or not secrets.telegram_chat_id:
         raise SetupError("telegram_not_ready")
-    sent = 0
+    sent, left = 0, asks_left(store, sender, datetime.now(timezone.utc))
     for ask in data.get("asks") or []:
         provider = store.provider(str(ask.get("id")))
         if provider and provider["status"] == "new" and ask.get("task") in tuple(TASKS):
+            by_account = can_send(provider["platform"], provider["url"])
+            if by_account and left <= 0:
+                continue
             sent += _show(provider["id"], secrets, store, task=ask["task"])
-            if can_send(provider["platform"], provider["url"]):
-                store.queue_send(f"{PROVIDER}{provider['id']}", ask_message(ask["task"]), DAILY, provider["url"], ask["task"])
+            if by_account and store.queue_send(f"{PROVIDER}{provider['id']}", ask_message(ask["task"]), DAILY,
+                                               provider["url"], ask["task"]):
+                left -= 1
     return {"sent": True, "cards": sent}
 
 
@@ -140,7 +155,7 @@ def run(data: dict, secrets: Secrets, path: Path = ENV_PATH, store: LeadStore | 
         if step == "daily" and store:
             return send_daily(data, secrets, store)
         if step == "asks" and store:
-            return send_asks(data, secrets, store)
+            return send_asks(data, secrets, store, load_config()["telegram_sender"])
         if step == "talk" and store:
             return send_talk(data, secrets, store)
         if step == "note" and store:

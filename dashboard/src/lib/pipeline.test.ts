@@ -60,6 +60,31 @@ it("asks for a reminder two days after a reply, longest wait first", () => {
   expect(selectToday(leads, NOW).due).toBe(2);
 });
 
+describe("a student who wrote back on Telegram", () => {
+  const lead = makeLead({ id: "a", status: "replied", stage_at: ago(5) });
+  const place = (status: string, side: string, days: number, over = {}) => {
+    const one = { ...lead, ...over };
+    const talks = new Map([["a", { status, side, at: ago(days) }]]);
+    const { waiting, due, stages } = selectPipeline([one], NOW, talks);
+    expect(selectToday([one], NOW, undefined, talks).due).toBe(due.length);
+    if (waiting.length) return "waiting";
+    return due.length ? "due" : stages.replied.length ? "replied" : "elsewhere";
+  };
+  it.each([
+    ["asked and nobody answered", "waiting", "them", 3, "waiting"],
+    ["got our automatic answer, and needs the team", "waiting", "us", 3, "waiting"],
+    ["wrote after a teammate took over", "manual", "them", 3, "waiting"],
+    ["was answered yesterday", "manual", "us", 1, "replied"],
+    ["was answered, then went silent", "open", "us", 3, "due"],
+    ["asked us to stop", "stopped", "them", 3, "replied"],
+  ])("%s", (_, status, side, days, expected) => expect(place(status, side, days)).toBe(expected));
+  it("leaves the list when the team records its answer, and the student is refused or done", () => {
+    expect(place("waiting", "them", 3, { stage_at: ago(1) })).toBe("replied");
+    expect(place("waiting", "them", 3, { status: "ignored" })).toBe("elsewhere");
+    expect(place("waiting", "them", 3, { status: "done" })).toBe("elsewhere");
+  });
+});
+
 describe("report", () => {
   const telegram = { platform: "telegram", url: "https://t.me/KSUStudents/5", query: "q1" };
   const leads = [
@@ -79,6 +104,18 @@ describe("report", () => {
     expect(week.queries).toEqual([{ name: "q1", found: 1, contacted: 2, interested: 1, clients: 1 }]);
     expect(buildReport(leads, "all", NOW).total.found).toBe(3);
     expect(buildReport([], "7", NOW)).toMatchObject({ total: { found: 0 }, platforms: [] });
+  });
+  it("still counts a student who refused after we wrote to them, on the days it happened", () => {
+    const refused = [makeLead({ id: "r", collected_at: ago(20), status: "ignored" })];
+    const history = new Map([["r", { replied: ago(20), interested: ago(3) }]]);
+    expect(buildReport(refused, "7", NOW).total).toMatchObject({ contacted: 0 });
+    expect(buildReport(refused, "7", NOW, history).total).toMatchObject({
+      found: 0,
+      contacted: 1,
+      interested: 1,
+      clients: 0,
+    });
+    expect(buildReport(refused, "30", NOW, history).total).toMatchObject({ found: 1, contacted: 1 });
   });
   it.each([
     ["telegram", "https://t.me/s/uqu_1/7", "uqu_1"],

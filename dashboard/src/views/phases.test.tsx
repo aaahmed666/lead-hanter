@@ -79,17 +79,32 @@ it("today shows who waits for a reminder, and what to do when nothing is left", 
 it("a reminder sends the same stage again", async () => {
   const due = [makeLead({ status: "replied", stage_at: "2026-12-01T00:00:00Z" })];
   fetchMock.mockImplementation((_, init) =>
-    reply(init?.method ? {} : { due, stages: { replied: [], interested: [], agreed: [], done: [] } }),
+    reply(
+      init?.method ? {} : { waiting: [], due, stages: { replied: [], interested: [], agreed: [], done: [] } },
+    ),
   );
   show(<PipelineView />);
   await userEvent.click(await screen.findByRole("button", { name: "Reminded now" }));
   await waitFor(() => expect(sent()).toEqual([["/api/leads/x-1", "PATCH", { status: "replied" }]]));
 });
 
+it("a student who wrote back is answered without changing their stage", async () => {
+  const waiting = [makeLead({ status: "interested", stage_at: "2026-12-01T00:00:00Z" })];
+  fetchMock.mockImplementation((_, init) =>
+    reply(
+      init?.method ? {} : { waiting, due: [], stages: { replied: [], interested: [], agreed: [], done: [] } },
+    ),
+  );
+  show(<PipelineView />);
+  expect(await screen.findByRole("heading", { name: /Waiting for your answer/ })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "I answered" }));
+  await waitFor(() => expect(sent()).toEqual([["/api/leads/x-1", "PATCH", { status: "interested" }]]));
+});
+
 it("the pipeline explains itself while empty, and an error can be retried", async () => {
   fetchMock.mockImplementationOnce(() => reply({ code: "server_error" }, 500));
   fetchMock.mockImplementation(() =>
-    reply({ due: [], stages: { replied: [], interested: [], agreed: [], done: [] } }),
+    reply({ waiting: [], due: [], stages: { replied: [], interested: [], agreed: [], done: [] } }),
   );
   show(<PipelineView />);
   await userEvent.click(await screen.findByRole("button", { name: "Try again" }));

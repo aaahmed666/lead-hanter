@@ -4,6 +4,7 @@ import { summaryOf } from "@/lib/summary";
 import { readActivity } from "./activityRepo";
 import { isTelegramReady } from "./env";
 import { joinedGroups, lastSearchAt, listLeads } from "./leadsRepo";
+import { listTalks } from "./progressRepo";
 import { readPrices } from "./providersRepo";
 import { askPython } from "./python";
 import { readSettings, writeSettings } from "./settings";
@@ -26,6 +27,7 @@ export function sendSummary(now = Date.now()) {
     ...summaryOf(
       {
         leads: listLeads(),
+        talks: listTalks(),
         tasks: readBoard(now).today.tasks,
         prices: readPrices(),
         searchedAt: lastSearchAt(),

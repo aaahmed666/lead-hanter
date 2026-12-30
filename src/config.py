@@ -6,6 +6,8 @@ from pathlib import Path
 import yaml
 from dotenv import load_dotenv
 
+from .local_config import merge, read_local
+
 ROOT = Path(__file__).resolve().parent.parent
 REQUIRED = ("keywords", "search_queries", "min_score", "max_notifications",
             "max_age_days", "youtube", "search_engine", "scoring", "requests", "intents", "services")
@@ -26,8 +28,11 @@ class Secrets:
 
 
 def load_config(path: Path = ROOT / "config.yaml") -> dict:
+    """الإعدادات الأساسية، وفوقها تعديلات هذا الجهاز من data/config.local.yaml."""
     try:
         config = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if isinstance(config, dict):
+            config = merge(config, read_local(path))
     except (OSError, yaml.YAMLError) as exc:
         raise ConfigError(f"تعذرت قراءة {path}: {exc}") from exc
     if not isinstance(config, dict):

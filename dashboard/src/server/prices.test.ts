@@ -93,7 +93,7 @@ describe("prices", () => {
   });
   it("keeps what we wrote, and shows the group each step", async () => {
     linkBot();
-    fakePython(`cat >> steps; echo >> steps; echo '{"sent":true}'`);
+    fakePython(`printf '%s\\n' "$(cat)" >> steps; echo '{"sent":true}'`);
     const steps = () => readFileSync(file("steps"), "utf8").trim().split("\n");
     const [, page] = await change({ id: "p-1", action: "asked", task: "D" });
     expect(page.asked[0]?.messages).toMatchObject([{ side: "us", by: "owner", text: askMessage("D") }]);

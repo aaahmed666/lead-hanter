@@ -27,3 +27,34 @@ jobs:
       - run: python -m pytest -q
       - run: python run/browser-check.py
       - run: node run/smoke.mjs
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: dashboard/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm i18n:check && pnpm rtl:check && pnpm size:check && pnpm agents:sync --check
+      - run: pnpm test
+      - run: pnpm build
+      # The browser tests add a request through the real Python tool, in the environment they look for.
+      - run: python -m venv .venv && .venv/bin/python -m pip install -q -r requirements.lock
+        working-directory: .
+      - run: echo "127.0.0.1 team.localhost" | sudo tee -a /etc/hosts
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e

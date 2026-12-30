@@ -2,8 +2,8 @@
 
 ```
 browser -> src/app/(leads|search|today|pipeline|report)/page.tsx -> src/views -> src/services (TanStack Query) -> /api/*
-/api/*  -> src/server -> ../data/leads.db (node:sqlite) and ../config.yaml (yaml, comments kept)
-python main.py -> writes leads, contacts and query_runs, reads config.yaml and feedback
+/api/*  -> src/server -> ../data/leads.db (node:sqlite) and ../config.yaml with ../data/config.local.yaml on top
+python main.py -> writes leads, contacts and query_runs, reads the same two settings files and feedback
 src/server/python.ts -> python main.py --add | --telegram | --alarm (JSON in, JSON out)
 src/instrumentation.ts -> server/scheduler.ts, once a minute: starts a due search, the daily jobs, and keeps
                           `main.py --listen` and `main.py --bot` running (server/worker.ts)
@@ -49,7 +49,12 @@ Every route also answers 401 `signed_out` to someone from outside without a sess
 - Reply drafts (`lib/replies.ts`) are fixed Arabic texts per intent. The app copies them and opens the post; the user sends.
 - `intent` is `mention` when `is_request` in `../src/scoring.py` finds no request for help. The page hides those by default.
 - A post with no known date never counts as recent.
-- `version` is a hash of `config.yaml`. A save against an older file is refused, so an edit made by hand is not lost.
+- `config.yaml` is the default and is never written, so `git pull` does not meet local edits. A saved list goes to `../data/config.local.yaml` as what was added and removed, so phrases of a later update still arrive. `server/localConfig.ts` and `../src/local_config.py` share the format. `python main.py --split-config` moves edits an older version wrote in `config.yaml`.
+- `version` is a hash of both files. A save against an older one is refused, so an edit made by hand is not lost.
+- `server/backup.ts` copies the database once a day to `../data/backups/` and keeps 14. They are on the same disk.
+- A student who wrote back on Telegram is listed first on `/pipeline` until the team answers or records a stage (`isWaitingForUs`), and is not counted as silent.
+- The report reads `lead_stages`, the first date of each stage, so a student who refused later still counts as contacted. Going back a stage is a correction and removes the later ones.
+- A lead's id comes from its text and its writer (or the post, when the writer is unknown), so two students with the same words are two leads and one student in five groups is one.
 - The scheduler lives in the server process: no search runs while the server or the machine is off. The time of the last one is in `../data/settings.json`, so a restart does not repeat it.
 - `every_hours: 0` is nonstop: a search starts within a minute of the last one ending, and rests 30 minutes after one that failed. `main.py` exits with 1 when no search engine answered. A fixed phrase runs once an hour at most; university phrases take its place.
 - The Telegram reader (`../src/telegram_reader.py`) reads the student groups the user joined, through Telegram's official API. The server keeps one alive once `../data/telegram.session` exists, and Python stops when the server does. Its client refuses every request that is not a read, except joining a group. Only requests for help are kept, without the writer's name.
@@ -57,7 +62,7 @@ Every route also answers 401 `signed_out` to someone from outside without a sess
 - Telegram cards (`../src/cards.py`): each strong request is one message with a draft and three buttons. `../src/bot.py` records the press, takes a reply to a card as a note, and tells the group when a student writes to the bot. It never answers a student. Only the team's chat can press. The draft texts are in `lib/replyDrafts.json`, read by both sides.
 - Notes from Telegram also go to `../data/lessons.md`, which the `saudi-lead-search` skill reads before changing phrases or scores.
 - The daily summary (`lib/summary.ts`, 21:00 Saudi time) goes to the group with up to ten waiting requests that were never sent as cards.
-- Providers are ads the search already finds, plus `provider_queries` once a day (`../src/providers.py`). One row per advertiser, without a number. `/prices` prepares the message; a person sends it. Ten a day at most, and one reminder. `server/dailyJobs.ts` also puts the day's messages in the team's group at 10:00 Saudi time, with buttons for sent and unsuitable; a reply to that card is kept as the provider's note. Those written to stay listed on `/prices`.
+- Providers are ads the search already finds, plus `provider_queries` once a day (`../src/providers.py`). One row per advertiser, without a number. `/prices` prepares the message; a person sends it. Ten a day at most, and one reminder. On Telegram only as many go as `telegram_sender.per_day` leaves; the rest wait for another day. `server/dailyJobs.ts` also puts the day's messages in the team's group at 10:00 Saudi time, with buttons for sent and unsuitable; a reply to that card is kept as the provider's note. Those written to stay listed on `/prices`.
 - `../run/keep-alive.mjs` checks the pages and the outside link every minute from another process, and starts again what stopped or no longer answers.
 - Each day of `/tasks` starts from the plan in `lib/dailyPlan.ts`, by Saudi time, and is kept in `../data/tasks.json`. The last task done closes it. Tasks people added and did not finish move to the next day.
 - A contact exists only when a student gave it with consent. It is kept in its own table and can be deleted alone. Contacts are never collected from posts.

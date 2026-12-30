@@ -1,5 +1,6 @@
 import type { DailyTask, Lead } from "@/types";
 import type { PricesPage } from "@/types/providers";
+import type { Talks } from "@/types/progress";
 import { DAY_MS, SUMMARY_CARDS } from "./constants";
 import { kindOf, isAbroad, stageOf } from "./leads";
 import { isDue, selectToday } from "./pipeline";
@@ -17,6 +18,8 @@ export interface Activity {
 interface Day {
   activity: Activity;
   leads: Lead[];
+  /** The Telegram conversations, by request. */
+  talks?: Talks;
   tasks: DailyTask[];
   prices: PricesPage;
   /** When the last search ended well, or null. */
@@ -45,11 +48,14 @@ function searchLine(searchedAt: string | null, now: number): string {
 }
 
 /** The morning report to the team, in Arabic like their other work texts, and the requests to send with it. */
-export function summaryOf({ leads, tasks, prices, searchedAt, joined, activity }: Day, now = Date.now()) {
+export function summaryOf(
+  { leads, talks, tasks, prices, searchedAt, joined, activity }: Day,
+  now = Date.now(),
+) {
   const requests = leads.filter((lead) => kindOf(lead) === "request" && !isAbroad(lead));
   const found = requests.filter((lead) => since(lead.collected_at, now)).length;
   const answered = requests.filter((lead) => stageOf(lead) && since(lead.stage_at, now)).length;
-  const due = requests.filter((lead) => isDue(lead, now)).length;
+  const due = requests.filter((lead) => isDue(lead, now, talks)).length;
   const waiting = selectToday(leads, now).items.slice(0, SUMMARY_CARDS);
   const open = tasks.filter((task) => !task.done_at);
   const asked = [...prices.waiting, ...prices.due];

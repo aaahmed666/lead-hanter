@@ -8,7 +8,7 @@ from src.collectors import COLLECTORS
 from src.collectors.base import Collector
 from src.collectors.search_engine import SearchEngineCollector
 from src.config import Secrets
-from src.coverage import coverage_queries, hourly_due, plan_queries
+from src.coverage import coverage_queries, due_youtube, hourly_due, plan_queries
 from src.db import LeadStore
 from src.models import Lead, QueryRun, account_of
 from src.platforms import platform_of
@@ -124,3 +124,20 @@ def test_fixed_phrases_look_at_the_last_month_only(config):
         with pytest.raises(Stop):
             collector._search(Driver(), config["search_engine"]["engines"][0], query)
     assert ["df=m" in url for url in opened] == [True, False]
+
+
+def test_youtube_words_wait_for_their_own_hours(config):
+    def ago(hours):
+        return (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat(timespec="seconds")
+    first, *rest = config["keywords"]
+    assert config["search_agents"]["youtube"]["every_hours"] == 6
+    assert due_youtube(config, {}) == config["keywords"]
+    assert due_youtube(config, {word: ago(5) for word in config["keywords"]}) == []
+    assert due_youtube(config, {first: ago(7), **{word: ago(1) for word in rest}}) == [first]
+
+
+def test_youtube_searches_only_the_words_that_are_due(config, monkeypatch):
+    collector = COLLECTORS["youtube"]({**config, "youtube_keywords": ["كلمة"]}, Secrets(youtube_api_key="k"))
+    asked = []
+    monkeypatch.setattr(collector, "_search", lambda word: asked.append(word) or [])
+    assert collector.run() == [] and asked == ["كلمة"]

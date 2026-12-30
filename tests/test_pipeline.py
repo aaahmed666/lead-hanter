@@ -196,7 +196,9 @@ class CaptchaPage:
 
 @pytest.mark.parametrize("interactive, solved_after, blocked", [
     (False, 3, True), (True, 3, False), (True, 10_000, True)])
-def test_captcha_waits_for_user_only_when_interactive(config, interactive, solved_after, blocked):
+def test_captcha_waits_for_user_only_when_interactive(config, monkeypatch, interactive, solved_after, blocked):
+    called = []
+    monkeypatch.setattr("src.collectors.search_engine.report_captcha", lambda *_: called.append(1))
     settings = {**config["search_engine"], "interactive": interactive, "captcha_wait_seconds": 1}
     collector = SearchEngineCollector({**config, "search_engine": settings}, SECRETS)
     engine = settings["engines"][0]
@@ -206,6 +208,7 @@ def test_captcha_waits_for_user_only_when_interactive(config, interactive, solve
             collector._search(driver, engine, "q")
     else:
         assert collector._search(driver, engine, "q") == []
+    assert bool(called) is interactive
 
 
 def test_x_date_comes_from_post_id():

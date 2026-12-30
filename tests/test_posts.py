@@ -35,3 +35,11 @@ def test_same_post_with_another_snippet_is_saved_once(tmp_path):
 
 def test_youtube_comments_share_a_video_link():
     assert post_key("youtube", "https://www.youtube.com/watch?v=1") is None
+    assert post_key("youtube", "https://www.youtube.com/watch?v=1&lc=Ug.1") == "youtube:Ug.1"
+
+
+@pytest.mark.parametrize("platform, one, two", [
+    ("telegram", "https://t.me/s/ksu/5", "https://t.me/ksu/5"),
+    ("instagram", "https://www.instagram.com/p/DUa697mjdZ4/", "https://www.instagram.com/club/reel/DUa697mjdZ4")])
+def test_two_links_to_one_post(platform, one, two):
+    assert post_key(platform, one) == post_key(platform, two)

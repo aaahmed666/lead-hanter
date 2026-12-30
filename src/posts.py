@@ -1,7 +1,7 @@
 """ما يقوله رابط المنشور نفسه: هويته ووقت نشره، دون فتح المنصة."""
 import re
 from datetime import datetime, timezone
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 X_EPOCH_MS = 1288834974657
 INSTAGRAM_EPOCH_MS = 1314220021721
@@ -29,9 +29,14 @@ def published_at(platform: str, url: str) -> datetime | None:
 
 def post_key(platform: str, url: str) -> str | None:
     """هوية المنشور مهما اختلف المقتطف أو شكل الرابط. None إذا كان الرابط لا يكفي."""
-    if platform == "youtube":  # تعليقات كثيرة تشترك في رابط فيديو واحد
-        return None
+    if platform == "youtube":  # تعليقات كثيرة تشترك في رابط فيديو واحد، ورقم التعليق في lc
+        comment = parse_qs(urlparse(url).query).get("lc")
+        return f"youtube:{comment[0]}" if comment else None
     if platform == "x" and (match := _X_RE.search(url)):
         return f"x:{match[1]}"
+    if platform == "instagram" and (match := _INSTAGRAM_RE.search(url)):
+        return f"instagram:{match[1]}"
     path = urlparse(url).path.rstrip("/")
+    if platform == "telegram":  # t.me/s/ معاينة المنشور نفسه
+        path = re.sub(r"^/s(?=/)", "", path)
     return f"{platform}:{path}" if path else None
