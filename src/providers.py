@@ -7,7 +7,7 @@ from urllib.parse import urlparse
 
 from .classify import country_of
 from .matching import contains_any
-from .models import Lead, account_of
+from .models import Lead, account_of, normalize
 from .posts import post_key
 from .scoring import is_club, is_excluded, is_request
 
@@ -16,10 +16,14 @@ MAX_AD = 1500  # الأطول قوائم بوتات الجروبات وقوان�
 
 def provider_id(ad: Lead) -> str:
     """بصمة الحساب إن ظهر في الرابط، وإلا المنشور: المعلن يكرر إعلانه."""
-    # رابط إنستجرام كما هو: معرّفات المعلنين المحفوظة بُنيت عليه، وتغييرها يعيد سؤال من سألناه أو اعتذر
-    path = urlparse(ad.url).path.rstrip("/") if ad.platform == "instagram" else ""
-    owner = (account_of(ad.platform, ad.url) or (f"instagram:{path}" if path else None)
-             or post_key(ad.platform, ad.url) or ad.id)
+    # معرّفات المعلنين المحفوظة بُنيت هكذا، وتغييرها يعيد سؤال من سألناه أو اعتذر. لذلك لا تتبع معرّف الطلب
+    owner = account_of(ad.platform, ad.url)
+    if not owner and ad.platform == "x":
+        owner = post_key(ad.platform, ad.url)
+    if not owner and ad.platform != "youtube":  # تعليقات كثيرة تشترك في رابط فيديو واحد
+        path = urlparse(ad.url).path.rstrip("/")
+        owner = f"{ad.platform}:{path}" if path else None
+    owner = owner or f"{ad.platform}-{hashlib.sha256(normalize(ad.text).encode()).hexdigest()[:24]}"
     return f"{ad.platform}-{hashlib.sha256(owner.encode()).hexdigest()[:24]}"
 
 

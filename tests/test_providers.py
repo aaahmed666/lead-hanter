@@ -85,3 +85,13 @@ def test_a_saved_instagram_advertiser_keeps_its_id():
     from src.providers import provider_id
     ad = Lead("instagram", "عروض بوربوينت", "https://www.instagram.com/reel/DeFQN_iNw5v/", None)
     assert provider_id(ad) == "instagram-b31ce9b52eeb3f492dd2927d"
+
+
+def test_saved_youtube_and_telegram_advertisers_keep_their_ids():
+    """القيم من النسخة التي حُفظت بها، فلا يغيّرها كاتب التعليق ولا رقمه."""
+    from src.models import Lead
+    from src.providers import provider_id
+    comment = Lead("youtube", "نص إعلان", "https://www.youtube.com/watch?v=abc&lc=Ugx1", None, author="UC1")
+    preview = Lead("telegram", "نص إعلان", "https://t.me/s/grp/5", None)
+    assert provider_id(comment) == "youtube-9f6d28cf34ea5820a5b13309"
+    assert provider_id(preview) == "telegram-46363d6ac220e5a380ad4d0c"
