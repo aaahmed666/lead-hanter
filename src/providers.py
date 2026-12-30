@@ -3,6 +3,7 @@
 الأداة لا تراسل أحدًا: لوحة التحكم تجهّز الرسالة والمستخدم يرسلها.
 """
 import hashlib
+from urllib.parse import urlparse
 
 from .classify import country_of
 from .matching import contains_any
@@ -15,7 +16,10 @@ MAX_AD = 1500  # الأطول قوائم بوتات الجروبات وقوان�
 
 def provider_id(ad: Lead) -> str:
     """بصمة الحساب إن ظهر في الرابط، وإلا المنشور: المعلن يكرر إعلانه."""
-    owner = account_of(ad.platform, ad.url) or post_key(ad.platform, ad.url) or ad.id
+    # رابط إنستجرام كما هو: معرّفات المعلنين المحفوظة بُنيت عليه، وتغييرها يعيد سؤال من سألناه أو اعتذر
+    path = urlparse(ad.url).path.rstrip("/") if ad.platform == "instagram" else ""
+    owner = (account_of(ad.platform, ad.url) or (f"instagram:{path}" if path else None)
+             or post_key(ad.platform, ad.url) or ad.id)
     return f"{ad.platform}-{hashlib.sha256(owner.encode()).hexdigest()[:24]}"
 
 

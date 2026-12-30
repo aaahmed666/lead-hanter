@@ -77,3 +77,11 @@ def test_an_ad_in_a_student_group_is_kept_as_a_provider(config, tmp_path):
     store = LeadStore(db, csv)
     assert store.conn.execute("SELECT url FROM providers").fetchone()[0] == "https://t.me/grp/5"
     store.close()
+
+
+def test_a_saved_instagram_advertiser_keeps_its_id():
+    """المعرّف محفوظ في قواعد الأجهزة: لو تغيّر لعاد المعلن جديدًا وسُئل مرة ثانية."""
+    from src.models import Lead
+    from src.providers import provider_id
+    ad = Lead("instagram", "عروض بوربوينت", "https://www.instagram.com/reel/DeFQN_iNw5v/", None)
+    assert provider_id(ad) == "instagram-b31ce9b52eeb3f492dd2927d"
