@@ -11,13 +11,13 @@ const COLUMNS =
   "id, platform, text, url, published_at, collected_at, score, intent, status, query, feedback, note, availability, service, university, specialty, country, stage_at, assignee, (SELECT contact FROM contacts WHERE lead_id = leads.id) AS contact";
 const BUSY_TIMEOUT = "PRAGMA busy_timeout = 3000";
 
-/** Python owns the schema. No file yet means the tool has not run, which is an empty list and not an error. */
+/** Python owns the schema. No file or no tables yet means its first run is not ready, which is an empty list and not an error. */
 export function withDb<T>(fallback: T, readOnly: boolean, run: (db: DatabaseSync) => T): T {
   if (!existsSync(dbPath())) return fallback;
   const db = new DatabaseSync(dbPath(), { readOnly });
   try {
     db.exec(BUSY_TIMEOUT);
-    return run(db);
+    return hasTables(db, "leads") ? run(db) : fallback;
   } finally {
     db.close();
   }

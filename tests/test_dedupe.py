@@ -1,4 +1,5 @@
 import csv
+import sqlite3
 
 import pytest
 
@@ -162,3 +163,22 @@ def test_stages_from_before_the_history_are_kept(tmp_path):
     store = LeadStore(tmp_path / "a.db", tmp_path / "a.csv")
     assert stages(store, one.id) == ["interested"]
     store.close()
+
+
+def test_new_database_is_never_seen_half_made(tmp_path, monkeypatch):
+    """اللوحة تقرأ القاعدة أثناء أول تشغيل: لا ترى جدول leads قبل أن تكتمل أعمدته."""
+    path, seen = tmp_path / "new.db", []
+    add_columns = LeadStore._add_missing_columns
+
+    def look_first(store):
+        reader = sqlite3.connect(path)
+        seen.append(reader.execute("SELECT name FROM sqlite_master").fetchall())
+        reader.close()
+        add_columns(store)
+
+    monkeypatch.setattr(LeadStore, "_add_missing_columns", look_first)
+    LeadStore(path, tmp_path / "new.csv").close()
+    assert seen == [[]]
+    reader = sqlite3.connect(path)
+    reader.execute("SELECT query, assignee FROM leads")
+    reader.close()

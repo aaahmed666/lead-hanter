@@ -160,7 +160,8 @@ class LeadStore:
         self.csv_path = csv_path
         self.conn = sqlite3.connect(db_path)
         self.conn.row_factory = sqlite3.Row
-        self.conn.executescript(SCHEMA)
+        # معاملة واحدة تنتهي في _add_missing_columns، فلا تقرأ اللوحة قاعدة جديدة ناقصة الأعمدة
+        self.conn.executescript("BEGIN;" + SCHEMA)
         self._add_missing_columns()
         if not self.conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'log_stage'").fetchone():
             self.conn.executescript(STAGE_LOG)
