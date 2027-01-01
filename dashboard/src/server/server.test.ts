@@ -66,6 +66,12 @@ describe("leads", () => {
     expect(await (await getLeads(request("/api/leads"))).json()).toMatchObject({ items: [], total: 0 });
     expect((await patch("x-1", { note: "a" })).status).toBe(404);
   });
+  it("is an empty list while the first run is still making the tables", async () => {
+    mkdirSync(path.join(dir, "data"));
+    writeFileSync(path.join(dir, "data/leads.db"), "");
+    expect(await (await getLeads(request("/api/leads"))).json()).toMatchObject({ items: [], total: 0 });
+  });
+
   it("saves a rating and a note", async () => {
     seedDb();
     expect(await (await patch("x-1", { feedback: "ad", note: "  منافس " })).json()).toMatchObject({
